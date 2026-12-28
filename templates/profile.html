@@ -1,0 +1,46 @@
+{% extends 'base.html' %}{% block content %}
+<a href="/">← Overview</a>
+<div class="bar"><div><h1>{{p.name}}</h1><p>{{idtag(p)}} · Born {{p.dob}} · {{'Female' if p.sex==2 else 'Male'}}</p></div>
+{% if g.staff %}<div class="inline"><a href="/child/{{p.id}}/edit">Edit profile</a>{% if rows %}<a class="plain" href="/child/{{p.id}}/report">PDF report ↓</a>{% endif %}<a class="btn" href="/child/{{p.id}}/visit">＋ Assessment</a></div>{% endif %}</div>
+{% if g.staff %}<details><summary>History and family assessment</summary><p>{{p.history or 'History unavailable'}}</p><div class="grid">{% for k,t in fields.items() %}<div><small>{{t}}</small>{{('Yes' if factors[k] else 'No') if k in ['milk','smoke'] and factors.get(k)!=none else factors.get(k) or 'Unknown'}}</div>{% endfor %}</div></details>{% endif %}
+{% if rows %}{% set last=rows[0] %}
+<div class="stats">{% for k,t in [('Last visit',last.day),('Age at visit',last.months|string+' months'),('Weight',last.kg|string+' kg'),('Measured size',last.cm|string+' cm')] %}<div class="stat"><span>{{k}}</span><b>{{t}}</b></div>{% endfor %}</div>
+{% if last.warnings %}<div class="alert">{{last.warnings|join(' · ') if g.staff else 'Please discuss these measurements with your care team.'}} {% if last.oedema or 'Severe wasting' in last.warnings|join(' ') %}Seek urgent clinical assessment.{% endif %}</div>{% endif %}
+{% if g.staff %}<section><div class="bar"><h2>WHO screening · {{last.day}}</h2><a href="#visits">Visit history ↓</a></div>
+{{results(last)}}<small>WHO Child Growth Standards · birth through 59 months. Verify abnormal measurements and review with the clinician.</small></section>{% endif %}
+<div class="columns"><section><div class="bar"><h2>Growth history</h2><select id="metric" aria-label="Chart measurement"><option value="kg">Weight (kg)</option><option value="size">Standardized size (cm)</option><option value="bmi">BMI (kg/m²)</option>
+{% if g.staff %}{% for k in ['HAZ','WAZ','BAZ','WHZ'] %}<option value="{{k}}-z">{{k}} · Z-score</option><option value="{{k}}-pct">{{k}} · percentile</option>{% endfor %}{% endif %}</select></div>
+<div id="chart" data-series="{{chart|tojson|forceescape}}" data-reference="{{reference|tojson|forceescape}}"></div>
+<small id="legend"></small><p id="readout" aria-live="polite"></p>
+<small>Size uses recumbent length through day 730 and standing height thereafter. Weight with oedema can be misleading.</small></section>
+<section><h2>Follow-ups</h2>
+{% for a in plans %}<article><b class="{{'late' if not a.completed and a.due<g.today}}">{{a.due}} · {{'Completed' if a.completed else 'Overdue' if a.due<g.today else 'Scheduled'}}</b><p>{{a.plan}}</p>
+{% if a.completed %}<small>Closed {{a.completed}}</small>{% if g.staff %}<p>{{a.outcome}}</p>{% endif %}
+{% elif g.staff %}<form method="post" action="/child/{{p.id}}/action">{{csrf()}}<input type="hidden" name="item" value="{{a.id}}"><label>Outcome<input name="note" required maxlength="800"></label><button name="kind" value="complete" class="plain">Complete</button></form>{% endif %}</article>
+{% else %}<p>No follow-up scheduled.</p>{% endfor %}
+{% if g.staff %}<details><summary>＋ Schedule follow-up</summary><form method="post" action="/child/{{p.id}}/action">{{csrf()}}<label>Due date<input required type="date" name="due" min="{{g.today}}"></label><label>Instructions shared with caregiver<textarea required name="plan" maxlength="800"></textarea></label><button name="kind" value="schedule">Schedule</button></form></details>{% endif %}</section></div>
+{% endif %}
+{% if g.staff %}
+{% if rows %}<section><h2>Monthly monitoring</h2>
+{% for flag in trend.flags %}<p class="alert">{{flag}} · clinician review advised</p>{% endfor %}
+{% for unit,mid,lo,hi in trend.ranges %}<p><b>30 days after {{last.day}} · {{mid}} {{unit}}</b> · recent-rate range {{lo}}–{{hi}} {{unit}}</p>
+{% else %}<p>Projection withheld. Requires at least three suitable measurements 21–45 days apart within one posture reference.</p>{% endfor %}
+<small>Median recent rate with slowest and fastest scenarios. Actual growth can fall outside this range. No validated forecast.</small></section>
+{% include 'survey.html' %}{% else %}<section>Add a measurement to assess growth and review survey estimates.</section>{% endif %}
+{% else %}<section><h2>Supporting growth</h2><p>Ask your care team about feeding and growth. WHO recommends exclusive breastfeeding for the first six months where possible, then safe, varied complementary foods alongside breastfeeding up to two years or beyond. Seek prompt care for weight loss, swelling or difficulty feeding. Never wait for the next visit if your child seems seriously ill.</p></section>{% endif %}
+<h2 id="visits">Visit history</h2>
+{% for v in rows %}<details {{'open' if loop.first}}><summary>{{v.day}} · {{v.kg}} kg · {{v.cm}} cm {{'lying' if v.posture=='L' else 'standing'}} {{' · Review needed' if v.warnings and not v.ack}}</summary>
+{% if g.staff and factors.ml_consent and v.survey %}<p>Saved at visit · {{v.survey.version}} · research only
+{% for s in v.survey.scores %} · {{s.name}} {{s.probability}}%{% endfor %}</p>{% endif %}
+<p>Age {{v.days}} days · Standardized size {{v.size}} cm · BMI {{v.bmi or 'withheld'}}{% if v.delta is defined %} · Weight change {{'%+.3f'|format(v.delta)}} kg{% endif %}</p>
+{% if g.staff %}{% if not loop.first %}{{results(v)}}{% endif %}<p>{{v.note}}</p>
+{% if v.reason %}<p>Correction · {{v.reason}}</p>{% endif %}
+{% if v.warnings %}<p class="alert">{{v.warnings|join(' · ')}}</p>{% endif %}
+{% if v.ack %}<p>Reviewed · {{v.ack}}</p>{% elif v.warnings %}
+<form method="post" class="inline" action="/child/{{p.id}}/action">{{csrf()}}<input type="hidden" name="item" value="{{v.id}}"><input name="note" required maxlength="800" placeholder="Review notes and action" aria-label="Review notes"><button name="kind" value="ack">Acknowledge</button></form>{% endif %}
+{% if g.role=='doctor' %}<p><a href="/child/{{p.id}}/visit?correct={{v.id}}">Correct record</a></p>{% endif %}
+{% elif v.warnings %}<p>Discuss this visit with your clinician.</p>{% endif %}</details>
+{% else %}<section>No assessments yet. The first visit will start the growth chart.</section>{% endfor %}
+{% if revisions %}<details><summary>Superseded measurements</summary>{% for v in revisions %}<p>#{{v.id}} · {{v.day}} · {{v.kg}} kg · {{v.cm}} cm · {{v.note}} {{v.ack or ''}}</p>{% endfor %}</details>{% endif %}
+{% if reviews %}<details><summary>Review history</summary>{% for r in reviews %}<p>Visit #{{r.visit}} · {{r.stamp}} UTC · {{r.note}}</p>{% endfor %}</details>{% endif %}
+{% endblock %}

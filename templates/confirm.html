@@ -1,0 +1,4 @@
+{% extends 'base.html' %}{% block content %}<h1>Review before saving</h1><section><h2>{{p.name}} · {{form.day}}</h2>
+<p>{{v.days}} days · {{form.kg}} kg · {{form.cm}} cm measured · {{v.size}} cm standardized · BMI {{v.bmi or 'withheld'}}</p>
+{% for w in v.warnings %}<p class="alert">{{w}}</p>{% endfor %}{{results(v)}}{% include 'survey.html' %}<p>{{form.note}}</p>
+<form method="post">{% for k,x in form.items() if k!='save' %}<input type="hidden" name="{{k}}" value="{{x}}">{% endfor %}<button name="save" value="yes">Save assessment</button> <button type="button" class="plain" id="back">Revise</button></form></section>{% endblock %}

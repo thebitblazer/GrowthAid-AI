@@ -1,0 +1,793 @@
+{
+  "Stunting": {
+    "incumbent": {
+      "accuracy": 0.6762246117084827,
+      "precision": 0.3278008298755187,
+      "recall": 0.42021276595744683,
+      "f1": 0.3682983682983683,
+      "auc": 0.6245533226240043,
+      "brier": 0.16874612910941614,
+      "log_loss": 0.517582647334563,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          487,
+          162
+        ],
+        [
+          109,
+          79
+        ]
+      ]
+    },
+    "prevalence": {
+      "accuracy": 0.7753882915173238,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "auc": 0.5,
+      "brier": 0.17423174854286316,
+      "log_loss": 0.5328819957674676,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          649,
+          0
+        ],
+        [
+          188,
+          0
+        ]
+      ]
+    },
+    "age_sex": {
+      "accuracy": 0.6571087216248507,
+      "precision": 0.3132075471698113,
+      "recall": 0.44148936170212766,
+      "f1": 0.36644591611479027,
+      "auc": 0.5844630036389864,
+      "brier": 0.1722291259255413,
+      "log_loss": 0.5274819248560398,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          467,
+          182
+        ],
+        [
+          105,
+          83
+        ]
+      ]
+    },
+    "Logistic": {
+      "cv_auc": 0.6717681423572842,
+      "deep": true,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Mother_Age"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.18815276238493833,
+        0.2868311845458876
+      ],
+      "accuracy": 0.6893667861409797,
+      "precision": 0.3487394957983193,
+      "recall": 0.44148936170212766,
+      "f1": 0.38967136150234744,
+      "auc": 0.6296798675540111,
+      "brier": 0.16794746295042398,
+      "log_loss": 0.515580414122453,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          494,
+          155
+        ],
+        [
+          105,
+          83
+        ]
+      ]
+    },
+    "Forest": {
+      "cv_auc": 0.6660419427141747,
+      "deep": true,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.19034343997910655,
+        0.29176415181057086
+      ],
+      "accuracy": 0.6821983273596177,
+      "precision": 0.3401639344262295,
+      "recall": 0.44148936170212766,
+      "f1": 0.38425925925925924,
+      "auc": 0.6294913615054257,
+      "brier": 0.16755763121491274,
+      "log_loss": 0.5139766993941838,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          488,
+          161
+        ],
+        [
+          105,
+          83
+        ]
+      ]
+    },
+    "XGBoost": {
+      "cv_auc": 0.672102604490452,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.175812055809854,
+        0.3091712253530433
+      ],
+      "accuracy": 0.6630824372759857,
+      "precision": 0.32061068702290074,
+      "recall": 0.44680851063829785,
+      "f1": 0.37333333333333335,
+      "auc": 0.6191931941120546,
+      "brier": 0.16975114139918462,
+      "log_loss": 0.5201820566160716,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          471,
+          178
+        ],
+        [
+          104,
+          84
+        ]
+      ]
+    },
+    "LightGBM": {
+      "cv_auc": 0.6738008328154833,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": true,
+      "cuts": [
+        0.17829154637864897,
+        0.3184552801267342
+      ],
+      "accuracy": 0.6714456391875747,
+      "precision": 0.3253012048192771,
+      "recall": 0.4308510638297872,
+      "f1": 0.3707093821510298,
+      "auc": 0.61822607612366,
+      "brier": 0.16922992559148264,
+      "log_loss": 0.5197117861173265,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          481,
+          168
+        ],
+        [
+          107,
+          81
+        ]
+      ],
+      "challenger": true,
+      "auc_delta_ci": [
+        -0.029436093231375644,
+        0.016145256699126153
+      ]
+    },
+    "CatBoost": {
+      "cv_auc": 0.6731477404827205,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": true,
+      "cuts": [
+        0.17950349985692535,
+        0.29895805550909826
+      ],
+      "accuracy": 0.6845878136200717,
+      "precision": 0.3333333333333333,
+      "recall": 0.40425531914893614,
+      "f1": 0.36538461538461536,
+      "auc": 0.6259507261580828,
+      "brier": 0.16879730175090166,
+      "log_loss": 0.5176153187758911,
+      "prevalence": 0.22461170848267623,
+      "confusion": [
+        [
+          497,
+          152
+        ],
+        [
+          112,
+          76
+        ]
+      ]
+    }
+  },
+  "Wasting": {
+    "incumbent": {
+      "accuracy": 0.6654719235364397,
+      "precision": 0.1510204081632653,
+      "recall": 0.3394495412844037,
+      "f1": 0.20903954802259886,
+      "auc": 0.501940719830628,
+      "brier": 0.11413695469142698,
+      "log_loss": 0.39183730577386033,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          520,
+          208
+        ],
+        [
+          72,
+          37
+        ]
+      ]
+    },
+    "prevalence": {
+      "accuracy": 0.8697729988052568,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "auc": 0.5,
+      "brier": 0.11339030565074788,
+      "log_loss": 0.3873860426890488,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          728,
+          0
+        ],
+        [
+          109,
+          0
+        ]
+      ]
+    },
+    "age_sex": {
+      "accuracy": 0.6200716845878136,
+      "precision": 0.14814814814814814,
+      "recall": 0.4036697247706422,
+      "f1": 0.21674876847290642,
+      "auc": 0.49506628692408505,
+      "brier": 0.11419310938481242,
+      "log_loss": 0.3916144169678148,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          475,
+          253
+        ],
+        [
+          65,
+          44
+        ]
+      ]
+    },
+    "Logistic": {
+      "cv_auc": 0.5651817582247052,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.08993740008389521,
+        0.10974079541833916
+      ],
+      "accuracy": 0.6750298685782556,
+      "precision": 0.12093023255813953,
+      "recall": 0.23853211009174313,
+      "f1": 0.16049382716049382,
+      "auc": 0.5125768726686157,
+      "brier": 0.1142967544421156,
+      "log_loss": 0.3929144361516972,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          539,
+          189
+        ],
+        [
+          83,
+          26
+        ]
+      ]
+    },
+    "Forest": {
+      "cv_auc": 0.5594595946831484,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.09524394276742283,
+        0.10519436859391852
+      ],
+      "accuracy": 0.6547192353643967,
+      "precision": 0.1484375,
+      "recall": 0.3486238532110092,
+      "f1": 0.20821917808219179,
+      "auc": 0.526867627785059,
+      "brier": 0.1139697612373493,
+      "log_loss": 0.3905141174375704,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          510,
+          218
+        ],
+        [
+          71,
+          38
+        ]
+      ]
+    },
+    "XGBoost": {
+      "cv_auc": 0.551644603886265,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.09380101994077224,
+        0.10375137558360727
+      ],
+      "accuracy": 0.6535244922341696,
+      "precision": 0.12757201646090535,
+      "recall": 0.28440366972477066,
+      "f1": 0.17613636363636365,
+      "auc": 0.5145743018449441,
+      "brier": 0.11401217628029602,
+      "log_loss": 0.39105606700017703,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          516,
+          212
+        ],
+        [
+          78,
+          31
+        ]
+      ]
+    },
+    "LightGBM": {
+      "cv_auc": 0.5454557431456036,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.09535076392385132,
+        0.10514922019968909
+      ],
+      "accuracy": 0.6547192353643967,
+      "precision": 0.13709677419354838,
+      "recall": 0.3119266055045872,
+      "f1": 0.19047619047619047,
+      "auc": 0.5227593507410021,
+      "brier": 0.1140115714464911,
+      "log_loss": 0.390815151377359,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          514,
+          214
+        ],
+        [
+          75,
+          34
+        ]
+      ]
+    },
+    "CatBoost": {
+      "cv_auc": 0.5696572732339794,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.09238003845593051,
+        0.10503160416373221
+      ],
+      "accuracy": 0.6666666666666666,
+      "precision": 0.13983050847457626,
+      "recall": 0.30275229357798167,
+      "f1": 0.19130434782608696,
+      "auc": 0.5099430386127635,
+      "brier": 0.11414287320705377,
+      "log_loss": 0.3917058980568024,
+      "prevalence": 0.13022700119474312,
+      "confusion": [
+        [
+          525,
+          203
+        ],
+        [
+          76,
+          33
+        ]
+      ],
+      "challenger": true,
+      "auc_delta_ci": [
+        -0.03146787293708286,
+        0.05321388035094752
+      ]
+    }
+  },
+  "Underweight": {
+    "incumbent": {
+      "accuracy": 0.6714456391875747,
+      "precision": 0.328,
+      "recall": 0.43386243386243384,
+      "f1": 0.3735763097949886,
+      "auc": 0.6300827944346462,
+      "brier": 0.16825620865275712,
+      "log_loss": 0.5157782376122818,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          480,
+          168
+        ],
+        [
+          107,
+          82
+        ]
+      ]
+    },
+    "prevalence": {
+      "accuracy": 0.7741935483870968,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "auc": 0.5,
+      "brier": 0.1748332901340748,
+      "log_loss": 0.5342030339647273,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          648,
+          0
+        ],
+        [
+          189,
+          0
+        ]
+      ]
+    },
+    "age_sex": {
+      "accuracy": 0.5937873357228196,
+      "precision": 0.2313167259786477,
+      "recall": 0.3439153439153439,
+      "f1": 0.2765957446808511,
+      "auc": 0.5482967535436671,
+      "brier": 0.174935129861463,
+      "log_loss": 0.5343542304499301,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          432,
+          216
+        ],
+        [
+          124,
+          65
+        ]
+      ]
+    },
+    "Logistic": {
+      "cv_auc": 0.6329866481154315,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Mother_Age"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.15350528002409944,
+        0.24455478105416648
+      ],
+      "accuracy": 0.6786140979689367,
+      "precision": 0.32905982905982906,
+      "recall": 0.4074074074074074,
+      "f1": 0.3640661938534279,
+      "auc": 0.6276618329087466,
+      "brier": 0.16970476619469432,
+      "log_loss": 0.5195002145501874,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          491,
+          157
+        ],
+        [
+          112,
+          77
+        ]
+      ]
+    },
+    "Forest": {
+      "cv_auc": 0.6304016306029062,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Mother_Age"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.15793791988705488,
+        0.24739429854775438
+      ],
+      "accuracy": 0.6881720430107527,
+      "precision": 0.3407079646017699,
+      "recall": 0.4074074074074074,
+      "f1": 0.3710843373493976,
+      "auc": 0.6262819256646417,
+      "brier": 0.16892491274100802,
+      "log_loss": 0.5181062859449729,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          499,
+          149
+        ],
+        [
+          112,
+          77
+        ]
+      ]
+    },
+    "XGBoost": {
+      "cv_auc": 0.6336039738136635,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Mother_Age"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.15440110111420977,
+        0.2520293684683989
+      ],
+      "accuracy": 0.6654719235364397,
+      "precision": 0.3269961977186312,
+      "recall": 0.455026455026455,
+      "f1": 0.3805309734513274,
+      "auc": 0.6297847671304461,
+      "brier": 0.16848971979158245,
+      "log_loss": 0.5165366060446929,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          471,
+          177
+        ],
+        [
+          103,
+          86
+        ]
+      ]
+    },
+    "LightGBM": {
+      "cv_auc": 0.6351685721295118,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Mother_Age"
+      ],
+      "balanced": false,
+      "cuts": [
+        0.16411771022286453,
+        0.25310760997564297
+      ],
+      "accuracy": 0.6642771804062126,
+      "precision": 0.32170542635658916,
+      "recall": 0.43915343915343913,
+      "f1": 0.3713646532438479,
+      "auc": 0.6276863283036124,
+      "brier": 0.16881690813048617,
+      "log_loss": 0.5174510088067442,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          473,
+          175
+        ],
+        [
+          106,
+          83
+        ]
+      ],
+      "challenger": true,
+      "auc_delta_ci": [
+        -0.014608059679041168,
+        0.010481200547286358
+      ]
+    },
+    "CatBoost": {
+      "cv_auc": 0.6316348347222388,
+      "deep": false,
+      "columns": [
+        "Age6",
+        "Child_Sex",
+        "Birth_Order",
+        "Mother_Age",
+        "Mother_Education",
+        "Wealth_Index",
+        "Residence",
+        "Drinking_Water",
+        "Toilet_Facility",
+        "Electricity",
+        "Floor_Material",
+        "Age3"
+      ],
+      "balanced": true,
+      "cuts": [
+        0.15854037328811482,
+        0.24596157929933804
+      ],
+      "accuracy": 0.6738351254480287,
+      "precision": 0.325,
+      "recall": 0.4126984126984127,
+      "f1": 0.36363636363636365,
+      "auc": 0.6199702789208962,
+      "brier": 0.16960407174636208,
+      "log_loss": 0.5200143256397356,
+      "prevalence": 0.22580645161290322,
+      "confusion": [
+        [
+          486,
+          162
+        ],
+        [
+          111,
+          78
+        ]
+      ]
+    }
+  }
+}

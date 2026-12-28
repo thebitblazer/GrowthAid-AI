@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% block content %}
+<a href="/child/{{p.id}}">← {{p.name}}</a><h1>{{'Correct assessment' if v else 'New assessment'}}</h1>
+<section><h2>{{p.name}} · {{idtag(p)}}</h2><p>Born {{p.dob}} · Use measured values. For bilateral pitting oedema seek urgent clinical evaluation.</p>
+<form method="post">{{csrf()}}<input type="hidden" name="version" value="{{p.version}}">
+<div class="grid"><label>Assessment date<input required type="date" min="{{p.dob}}" max="{{g.today}}" name="day" value="{{v.day or g.today}}"></label>
+<label>Weight (kg)<input type="number" min="0.2" max="80" step="0.001" required name="kg" value="{{v.kg}}"></label>
+<label>Length / height (cm)<input type="number" min="25" max="150" step="0.1" required name="cm" value="{{v.cm}}"></label>
+<label>Measured posture<select required name="posture"><option value="">Choose</option><option value="L" {{'selected' if v.posture=='L'}}>Recumbent length</option><option value="H" {{'selected' if v.posture=='H'}}>Standing height</option></select></label>
+<label>Bilateral pitting oedema<select required name="oedema"><option value="">Choose</option><option value="no" {{'selected' if v.oedema==0}}>Absent</option><option value="yes" {{'selected' if v.oedema}}>Present</option></select></label>
+<label>Preterm birth history<input type="checkbox" name="premature" {{'checked' if v.premature}}></label></div>
+<label>Clinical notes<textarea name="note" maxlength="800">{{v.note}}</textarea></label>
+{% if v %}<label>Reason for correction<input required name="reason" maxlength="800"></label>{% endif %}
+<button>Review screening →</button></form></section>{% endblock %}

@@ -1,0 +1,5 @@
+* text=auto
+*.bat text eol=crlf
+*.png binary
+# These WHO files are verified against the original bytes.
+reference/*anthro.txt -text whitespace=cr-at-eol

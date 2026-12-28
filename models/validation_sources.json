@@ -1,0 +1,42 @@
+{
+  "berkeley.rda": {
+    "url": "https://raw.githubusercontent.com/cran/sitar/master/data/berkeley.rda",
+    "sha256": "0e32e47ea1b9076ff4e46cea7d10f7a8b2efe7c369635ef329f0110856ce5d6e"
+  },
+  "smocc_200.rda": {
+    "url": "https://raw.githubusercontent.com/cran/brokenstick/master/data/smocc_200.rda",
+    "sha256": "609fa58d69411c5148dc8ad1849e1f6f3b577f280c6d6d74488fe5549999108a"
+  },
+  "STNT.json": {
+    "url": "https://api.worldbank.org/v2/country/IND/indicator/SH.STA.STNT.ZS?format=json&per_page=100",
+    "sha256": "63e25f5fbb859d404e699fcd9b5017b622f9540a35e3d9a530f4955c63ca8206"
+  },
+  "WAST.json": {
+    "url": "https://api.worldbank.org/v2/country/IND/indicator/SH.STA.WAST.ZS?format=json&per_page=100",
+    "sha256": "016bc46484c251918636f145676adb23edb129e842b0e4d528b72de95c64a9c4"
+  },
+  "MALN.json": {
+    "url": "https://api.worldbank.org/v2/country/IND/indicator/SH.STA.MALN.ZS?format=json&per_page=100",
+    "sha256": "0616a7ff09421ef5ea65867b2af031eef2e65da6cd3559498461e2ca3cf28db3"
+  },
+  "len.txt": {
+    "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/lenanthro.txt",
+    "sha256": "709f7a11881451daf7820f022d363d5bdb93746b5361d6bd9218af6ff838e0c2"
+  },
+  "wei.txt": {
+    "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/weianthro.txt",
+    "sha256": "bc15a6a623dd1d5beaeed1497666332aa54bc4ccd15ff9658c487d79694ab77b"
+  },
+  "bmi.txt": {
+    "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/bmianthro.txt",
+    "sha256": "78a4364e99303114fb2c458d28d64c6d10ac33832a5d5b2d437bc5cea1c93a0d"
+  },
+  "wfl.txt": {
+    "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/wflanthro.txt",
+    "sha256": "ad470cf41b147bd2a16026e57fd17968df7bf746b9f0bf2ff85df95239643778"
+  },
+  "wfh.txt": {
+    "url": "https://raw.githubusercontent.com/WorldHealthOrganization/anthro/master/data-raw/growthstandards/wfhanthro.txt",
+    "sha256": "0050d31041c2f7d4f8a34f27e8066fd73a24806835b9e4a0de1a7ee46d54d582"
+  }
+}

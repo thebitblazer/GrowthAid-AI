@@ -1,0 +1,15 @@
+{% extends 'base.html' %}{% block content %}
+<div class="eyebrow">India · NFHS-5 · 2019–21</div>
+<h1>District comparison</h1>
+<p>{{data|length}} survey districts · Ministry of Health and Family Welfare, Government of India / IIPS</p>
+<section><form method="get" id="districts"><div class="grid">
+{% for key in ['a','b'] %}{% set current=indices[loop.index0] %}
+<label>District {{key|upper}}<select name="{{key}}">{% for name,_ in data %}<option value="{{loop.index0}}" {{'selected' if loop.index0==current}}>{{name}}</option>{% endfor %}</select></label>
+{% endfor %}</div><button>Compare districts</button></form></section>
+<section><h2>Survey indicators</h2>
+{% for label in metrics %}{% set i=loop.index0 %}
+<article class="district"><h3>{{label}}</h3>
+{% for id in indices %}{% set v=data[id][1][i] %}
+<div><span>{{data[id][0]}}</span>{% if v!=none %}<progress aria-label="{{label}} {{data[id][0]}}" value="{{v}}" max="100"></progress><b>{{v}}%</b>{% else %}Unavailable{% endif %}</div>
+{% endfor %}</article>{% endfor %}
+<p>Education covers all women aged 15–49. Mother-specific schooling is unavailable. District estimates describe populations and never enter child scores.</p></section>{% endblock %}

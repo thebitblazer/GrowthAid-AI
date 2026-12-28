@@ -1,0 +1,18 @@
+<section class="survey">
+<div class="eyebrow">Research only · {{ml.version}}</div>
+<h2>Current status estimates</h2>
+{% if ml.message %}<p>{{ml.message}}</p>{% endif %}
+{% if ml.missing %}<p>Missing · {{ml.missing|join(', ')}}. {% if ml.scores %}Most frequent training values substituted. Interpret cautiously.{% endif %}</p>{% endif %}
+{% if ml.scores %}
+<p>Current profile at visit age. Review WHO findings first. These scores cannot rule out malnutrition or determine care.</p>
+<div class="scoregrid">{% for s in ml.scores %}<article>
+<h3>{{s.name}}</h3><strong>{{s.probability}}%</strong> <span class="badge">{{s.band}} relative</span>
+<progress aria-label="{{s.name}}" max="100" value="{{s.probability}}"></progress>
+<small>Test ROC-AUC {{s.auc}}{% if s.auc<0.55 %} · near chance{% endif %}</small>
+{% for heading,items in [('Raises estimate',s.up),('Lowers estimate',s.down)] %}
+<h4>{{heading}}</h4>{% for field,value,reference,delta in items %}<p>{{field}} · {{value}} <b>{{'%+.2f'|format(delta)}} pp</b><small>Compared with {{reference}}</small></p>{% else %}<small>No material contribution</small>{% endfor %}{% endfor %}
+<small>Reference {{s.baseline}}% · moderate from {{s.low}}% · high from {{s.high}}%</small>
+</article>{% endfor %}</div>
+<h3>Follow-up</h3><p>Check flagged measurements, discuss feeding and recent illness, and agree a review date with the clinician. Urgent WHO alerts take priority.</p>
+<details><summary>Evidence and limitations</summary><p>Bangladesh 2022 cross-sectional survey. Weak discrimination and no local clinical validation. Bands use the 33rd and 67th percentiles of calibration scores for comparison only. Up to three associations per direction are shown in percentage points (pp) relative to common training responses. They do not establish causes or protective effects.</p></details>
+{% endif %}</section>
