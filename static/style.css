@@ -29,3 +29,91 @@ label{display:block;font-size:14px;font-weight:600;margin:9px 0 17px}input,texta
 .district div+div progress{accent-color:#4869a9}
 nav{flex-wrap:wrap}input[type=checkbox]{width:auto}
 @media(max-width:650px){.district div{grid-template-columns:1fr auto}.district span{grid-column:1/-1}.grid>*{min-width:0}select{max-width:100%}}
+
+/* Shared clinical workspace and family portal */
+:root{--ink:#12353e;--sea:#07675f;--quiet:#415e68;--line:#d6e4e5;--mint:#d6f3e9}
+body{background:#f2f6f7;font-size:16px}
+header{background:#104e54;color:#fff;border-bottom:4px solid #68d4b7}
+nav{gap:22px;min-height:72px;font-size:15px}
+nav a,.brand,nav .brand span,nav small{color:#fff}
+nav .plain{background:#ffffff14;color:white;border-color:#ffffff69}
+nav a:hover,nav button:hover{color:#caffed}
+nav .badge{padding:2px 8px}
+nav .end{margin-block:8px}
+.skip{position:absolute;left:-9999px}.skip:focus{left:12px;top:10px;background:white;padding:12px;z-index:10}
+.demo{background:#e0f1ee;font-size:13px;color:#20564d;font-weight:600;padding:8px 15px;border-radius:8px;margin-bottom:20px}
+section,.stat,details{box-shadow:0 3px 9px #003b4506;border-radius:14px;border-color:var(--line)}
+.stat:hover{box-shadow:0 5px 14px #003b4512}
+th{background:#edf5f5;color:#355761}
+.stat strong,.readings b{font-variant-numeric:tabular-nums}
+li+li{margin-top:8px}
+h3{font-size:18px}h4{font-size:15px}
+[hidden]{display:none!important}
+input,textarea,select{background:#fcfefe;color:var(--ink);min-height:44px}
+input:disabled{background:#e9eeef}
+label:has(input[type=checkbox]){display:flex;gap:12px;align-items:center;cursor:pointer}
+input[type=checkbox]{margin:0;min-height:21px;min-width:21px;width:21px;flex:none}
+button,.plain,.btn{min-height:44px;text-align:center}
+summary{padding-block:4px}
+.signin{max-width:480px;margin:6vh auto;border-top:5px solid var(--sea)}
+.family{grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr))}
+.family section{border-top:4px solid #31877c}
+.readings{display:flex;gap:22px;flex-wrap:wrap;margin:15px 0;font-size:24px;color:var(--sea)}
+.family .btn{display:block}
+h1,h2,h3,summary,article,a,li{overflow-wrap:anywhere}
+.grid select,.grid label,.columns>*{min-width:0}
+#chart svg{min-width:330px}
+#chart{overflow:auto}
+@media(max-width:960px){
+  nav{padding-block:12px;gap:14px}
+  nav .brand{width:auto;flex:1 0 48%}
+  nav .end{order:0;margin:0 0 0 auto}
+  nav>a:not(.brand){order:1}
+  nav a{padding-block:6px}
+  .end small{display:none}
+  .bar{flex-wrap:wrap}
+  .bar .inline{width:100%}
+}
+@media(max-width:600px){
+  body{font-size:15px}
+  nav{gap:6px 16px;font-size:14px}
+  nav>.brand{flex-basis:50%;font-size:20px}
+  main{padding-top:18px}
+  .stats{grid-template-columns:1fr 1fr}
+  .readings{font-size:21px}
+  .signin{margin:28px auto}
+  input,select,textarea{font-size:16px}
+  .bar .inline input,.bar .inline select{max-width:100%;flex:1 1 100%}
+  .bar .inline button{width:100%}
+  .inline a{flex:1 0 auto}
+  .roster table,.roster tbody{display:block}
+  .roster thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+  .roster tr{display:grid;grid-template-columns:1fr 1fr;gap:7px;padding:14px 0;border-top:1px solid var(--line)}
+  .roster td{white-space:normal;min-width:0;border:0;padding:2px}
+  .roster td:first-child{grid-column:span 2}
+  .roster td:nth-child(2):before,.roster td:nth-child(3):before,.roster td:nth-child(5):before{display:block;font-size:12px;font-weight:600;color:var(--quiet)}
+  .roster td:nth-child(2):before{content:"Born"}.roster td:nth-child(3):before{content:"Latest visit"}.roster td:nth-child(5):before{content:"Next check"}
+  .bar>*{max-width:100%}
+  .district div{gap:6px}
+}
+@media print{nav,header,footer,form,.btn,.plain{display:none}section{break-inside:avoid;box-shadow:none}}
+
+.navlinks{display:flex;align-items:center;gap:22px}
+@media(max-width:960px){
+  nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px}
+  nav .brand{font-size:18px;gap:6px}
+  nav .brand svg{width:28px}
+  nav .end,.navlinks,nav #inbox{order:0}
+  nav .end small{display:none}
+  .navlinks{grid-column:1/-1;grid-row:2;justify-content:flex-start;gap:clamp(10px,4vw,22px);flex-wrap:wrap;border-top:1px solid #ffffff36;padding-top:6px}
+  nav .plain{padding:8px 11px}
+  nav a{font-size:14px}
+}
+@media(max-width:420px){
+  nav .brand span{display:none}
+  nav .brand{font-size:17px}
+  .navlinks{gap:10px}
+  nav a{font-size:13px}
+  nav #inbox{white-space:nowrap}
+  nav .plain{font-size:13px}
+}

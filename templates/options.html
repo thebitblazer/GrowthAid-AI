@@ -1,0 +1,8 @@
+<section><h2>Birth, maternal health and daily care</h2>
+<p>Optional. Use measured values when available. Leave blank if unknown. For children under six months, leave solid meal frequency blank.</p>
+<div class="grid">{% for k,(label,lo,hi,step) in numbers.items() %}
+<div><label>{{label}}<input type="number" name="{{k}}" step="{{step}}" min="{{lo}}" max="{{hi}}" value="{{factors[k] if factors.get(k) is number else ''}}"></label>
+<select name="{{k}}_state" aria-label="{{label}} status"><option value="">Recorded or unknown</option>{% for item in special %}<option {{'selected' if factors.get(k)==item}}>{{item}}</option>{% endfor %}</select></div>{% endfor %}
+{% for k,(label,answers) in choices.items() %}<label>{{label}}<select name="{{k}}"><option value="">Unknown</option>
+{% for item in answers+special %}<option {{'selected' if factors.get(k)==item}}>{{item}}</option>{% endfor %}</select></label>{% endfor %}</div>
+</section>

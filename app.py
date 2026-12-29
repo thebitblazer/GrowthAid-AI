@@ -25,9 +25,13 @@ from report import report
 from support import review, monitor
 from survey_model import OPTIONS
 from districts import districts, METRICS
-from storage import connect, folder, initialize
+from storage import connect, folder, initialize, production, mode
+from notifications import emit, retire, process
+from care import history, education, NUMBERS, CHOICES, SPECIAL
+from portal import register, months_now
 
 app = Flask(__name__)
+app.jinja_env.globals.update(mode=mode)
 with connect() as db:
     initialize(db)
 db.close()
@@ -37,7 +41,10 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Strict",
     PERMANENT_SESSION_LIFETIME=timedelta(minutes=25),
-    TRUSTED_HOSTS=["localhost", "127.0.0.1"],
+    TRUSTED_HOSTS=[os.environ["GROWTH_HOST"]] if production else ["localhost","127.0.0.1"],
+    SESSION_COOKIE_SECURE=production,
+    SESSION_COOKIE_NAME="growthaid_"+mode,
+    SESSION_REFRESH_EACH_REQUEST=False,
 )
 dummy = generate_password_hash(secrets.token_hex())
 fields = {
@@ -80,7 +87,9 @@ def audit(action, child=None, item=None):
 
 @app.before_request
 def before():
-    if request.endpoint == "static":
+    if production and not request.is_secure:
+        abort(400)
+    if request.endpoint in ("static","worker","health") or request.endpoint is None:
         return
     g.db = connect()
     g.today = date.today().isoformat()
@@ -97,8 +106,15 @@ def before():
         if not session.get("csrf") or request.form.get("csrf") != session["csrf"]:
             abort(400)
         sql("begin immediate")
-    if request.endpoint != "login" and not g.user:
+    if request.endpoint not in ("login","activate") and not g.user:
         return redirect("/login")
+    if g.user and (g.staff or g.role=="caregiver"):
+        if request.endpoint!="count":
+            session.modified=True
+        g.unread = one("""SELECT count(*) FROM notifications n JOIN children c ON n.child=c.id
+            WHERE recipient=? AND seen IS NULL AND (? OR c.guardian=?)""",
+            g.user["id"],int(g.staff),g.user["id"])[0]
+        g.browser = bool(one("SELECT 1 FROM preferences WHERE recipient=? AND browser=1",g.user["id"]))
     session.setdefault("csrf", secrets.token_urlsafe(24))
 
 
@@ -118,6 +134,8 @@ def finish(r):
             "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'",
         }
     )
+    if production:
+        r.headers["Strict-Transport-Security"]="max-age=31536000"
     return r
 
 
@@ -170,6 +188,8 @@ def login():
             session.update(id=u["id"], epoch=u["epoch"], csrf=secrets.token_urlsafe(24))
             g.user = u
             audit("login")
+            if u["role"]!="admin":
+                process(g.db)
             sql("delete from attempts where login=?", login)
             return redirect("/")
         sql("insert into attempts values(?,?)", now, login)
@@ -180,6 +200,7 @@ def login():
 @app.post("/logout")
 def logout():
     audit("logout")
+    sql("DELETE FROM subscriptions WHERE recipient=?",g.user["id"])
     sql("update users set epoch=epoch+1 where id=?", g.user["id"])
     session.clear()
     return redirect("/login")
@@ -200,8 +221,12 @@ def child(pid):
 
 
 def visits(pid):
+    return unpack(sql("select * from visits where child=? and replaced=0 order by day",pid))
+
+
+def unpack(source):
     rows = []
-    for v in sql("select * from visits where child=? and replaced=0 order by day", pid):
+    for v in source:
         r = dict(v)
         r.update(json.loads(r.pop("result")))
         if rows:
@@ -222,7 +247,7 @@ def plans(pid):
     return [
         dict(x)
         for x in sql(
-            "select * from followups where child=? order by completed is not null,due",
+            "select f.*,u.login as assigned from followups f left join assignments a on a.plan=f.id left join users u on u.id=a.nurse where f.child=? order by f.completed is not null,f.due",
             pid,
         )
     ]
@@ -236,19 +261,34 @@ def home():
     data = []
     q = request.form.get("q", "").strip().casefold()
     status = request.form.get("status", request.args.get("status", ""))
+    from collections import defaultdict
+    history_rows = defaultdict(list)
+    for row in sql("""SELECT v.child,v.day,v.kg,v.cm,v.oedema,v.premature,json_remove(v.result,'$.survey') AS result,v.ack FROM visits v
+            JOIN children c ON v.child=c.id WHERE v.replaced=0 AND (? OR c.guardian=?)
+            ORDER BY v.child,v.day""",int(g.staff),g.user["id"]):
+        history_rows[row["child"]].append(row)
+    due = dict(sql("""SELECT f.child,min(f.due) FROM followups f JOIN children c ON f.child=c.id
+                     WHERE f.completed IS NULL AND (? OR c.guardian=?) GROUP BY f.child""",
+                   int(g.staff),g.user["id"]))
+    assigned = {r[0] for r in sql("""SELECT f.child FROM assignments a JOIN followups f
+        ON a.plan=f.id WHERE a.nurse=? AND f.completed IS NULL""",g.user["id"])} if g.role=="nurse" else set()
+    pending = {r[0] for r in sql("""SELECT DISTINCT v.child FROM correction_requests cr
+                  JOIN visits v ON cr.visit=v.id WHERE cr.resolved IS NULL""")} if g.staff else set()
     for p in sql(
         "select id,name,dob,sex from children where ? or guardian=? order by id desc",
         int(g.staff),
         g.user["id"],
     ):
-        v = visits(p["id"])
-        f = [a for a in plans(p["id"]) if not a["completed"]]
+        v = unpack(history_rows[p["id"]])
+        trend_alert = bool(monitor(v).get("flags"))
         data.append(
             dict(
                 **p,
+                trend_alert=trend_alert,
                 latest=v[-1] if v else None,
-                review=any(x["warnings"] and not x["ack"] for x in v),
-                due=f[0]["due"] if f else "",
+                pending=p["id"] in pending,
+                review=p["id"] in pending or (trend_alert and not v[-1]["ack"]) or any(x["warnings"] and not x["ack"] for x in v),
+                due=due.get(p["id"],""),
                 count=len(v),
             )
         )
@@ -258,6 +298,7 @@ def home():
         if (q in p["name"].casefold() or q in ("ga-%05d" % p["id"], str(p["id"])))
         and (
             not status
+            or (status == "mine" and p["id"] in assigned)
             or (status == "review" and p["review"])
             or (status == "due" and p["due"])
             or (status == "late" and p["due"] and p["due"] < g.today)
@@ -265,7 +306,7 @@ def home():
     ]
     audit("roster")
     return render_template(
-        "home.html",
+        "home.html" if g.staff else "family.html",
         rows=filtered,
         allrows=data,
         q=q,
@@ -283,15 +324,27 @@ def home():
 def community():
     if not (g.staff or g.role == "admin"):
         abort(403)
-    data = districts()
+    scope = request.args.get("scope","district")
+    try:
+        data = districts()
+    except (OSError,ValueError):
+        return render_template("community.html",data=[],scope=scope)
+    if scope=="state":
+        from districts import states
+        data = states()
+    elif scope!="district":
+        abort(400)
     indices = [request.args.get(k,i,type=int) for i,k in enumerate(("a","b"))]
     if any(i<0 or i>=len(data) for i in indices):
         abort(400)
     audit("district comparison")
-    return render_template("community.html", data=data, indices=indices, metrics=METRICS.values())
+    return render_template("community.html", data=data, scope=scope, indices=indices, metrics=METRICS.values())
 
 
+@app.get("/analytics")
 def analytics():
+    if not (g.staff or g.role=="admin"):
+        abort(403)
     period = request.args.get("period", "all")
     start = str(date.today() - timedelta(days={"30": 30, "90": 90}.get(period, 36500)))
     patients = list(sql("select id,registered,factors from children"))
@@ -301,17 +354,27 @@ def analytics():
             "Weight for stature",
             "Age at latest visit",
             "Assessment month",
+            "Concern month",
             "Registration month",
             "Food access",
             "Follow-up status",
         ]
     }
+    from collections import defaultdict
+    clinical,follow = defaultdict(list),defaultdict(list)
+    for v in sql("""SELECT child,day,kg,oedema,json_remove(result,'$.survey') AS result,factors
+                    FROM visits WHERE replaced=0 ORDER BY child,day"""):
+        clinical[v["child"]].append(v)
+    for f in sql("SELECT child,id,completed,due FROM followups WHERE due BETWEEN ? AND ?",start,g.today):
+        follow[f["child"]].append(f)
     for p in patients:
-        rows = [r for r in visits(p["id"]) if r["day"] >= start]
+        rows = [r for r in unpack(clinical[p["id"]]) if r["day"] >= start]
         if p["registered"] >= start:
             counts["Registration month"][p["registered"][:7]] += 1
         for month in set(r["day"][:7] for r in rows):
             counts["Assessment month"][month] += 1
+        for month in {r["day"][:7] for r in rows if r["warnings"]}:
+            counts["Concern month"][month] += 1
         if rows:
             v = rows[-1]
             ind = v["indicators"]
@@ -324,7 +387,7 @@ def analytics():
             counts["Food access"][
                 json.loads(v["factors"]).get("food") or "Unknown"
             ] += 1
-        due = [a for a in plans(p["id"]) if start <= a["due"] <= g.today]
+        due = follow[p["id"]]
         if due:
             counts["Follow-up status"][
                 "Completed"
@@ -337,6 +400,12 @@ def analytics():
         else []
         for k, c in counts.items()
     }
+    completion = list(sql("""SELECT completed IS NOT NULL AS done, count(DISTINCT child) AS children,
+                          count(*) AS total FROM followups WHERE due BETWEEN ? AND ? GROUP BY done""",start,g.today))
+    if len(completion)==2 and all(r["children"]>=5 for r in completion):
+        total = sum(r["total"] for r in completion)
+        safe["All due plans"] = [("Completed" if r["done"] else "Open",r["total"],round(100*r["total"]/total))
+                                 for r in completion]
     audit("analytics")
     return render_template("analytics.html", groups=safe, period=period)
 
@@ -366,6 +435,9 @@ def edit(pid=None):
         factors = {"ml_consent": field("ml_consent",False)=="yes"}
         if guardian and guardian != p.get("guardian") and field("authorized",False)!="yes":
             raise ValueError("Confirm guardian authorization before linking a caregiver.")
+        if pid and guardian != p.get("guardian"):
+            # Reconfirm separately after changing the authorized household contact.
+            factors["ml_consent"] = False
         for k, choices in OPTIONS.items():
             val = field(k,False)
             if val and val not in choices:
@@ -384,6 +456,7 @@ def edit(pid=None):
                 if x not in ("Yes", "No"):
                     abort(400)
                 factors[k] = int(x == "Yes") if k in ("milk", "smoke") else x
+        factors.update(history(request.form,months_now({"dob":dob}),factors.get("Birth_Order")))
         args = (
             field("name", maxlen=80),
             dob,
@@ -410,7 +483,12 @@ def edit(pid=None):
         if factors["ml_consent"] != bool(previous.get("ml_consent")):
             audit("model consent granted" if factors["ml_consent"] else "model consent withdrawn",pid)
         if guardian != p.get("guardian"):
+            sql("DELETE FROM invitations WHERE child=?",pid)
+            sql("""DELETE FROM notifications WHERE child=? AND recipient IN
+                   (SELECT id FROM users WHERE role='caregiver')""",pid)
             audit("caregiver link changed",pid,guardian)
+        if guardian:
+            emit(g.db,pid,"changed","profile-"+str(one("select version from children where id=?",pid)[0]),"family")
         audit("save profile", pid)
         return redirect(f"/child/{pid}")
     if pid:
@@ -420,7 +498,7 @@ def edit(pid=None):
         p=p,
         factors=json.loads(p.get("factors", "{}")),
         fields=fields,
-        guardians=guardians, options=OPTIONS,
+        guardians=guardians, options=OPTIONS,numbers=NUMBERS,choices=CHOICES,special=SPECIAL,
     )
 
 
@@ -429,7 +507,7 @@ def profile(pid):
     p = child(pid)
     rows = visits(pid)
     factors = json.loads(p["factors"])
-    trend = monitor(rows,p["sex"]) if g.staff else {}
+    trend = monitor(rows,p["sex"]) if g.staff else monitor(rows)
     chart = [
         {k: v[k] for k in ("day", "days", "size", "kg", "bmi", "indicators")}
         for v in rows
@@ -458,13 +536,18 @@ def profile(pid):
         p=p,
         rows=rows[::-1],
         plans=plans(pid),
+        nurses=list(sql("SELECT id,login FROM users WHERE role='nurse'")) if g.staff else [],
+        education=education(factors,months_now(p),rows[-1] if rows else None,plans(pid)),
+        requests=list(sql("""SELECT cr.*,v.day FROM correction_requests cr JOIN visits v ON cr.visit=v.id
+                          WHERE v.child=? ORDER BY cr.id DESC""",pid)) if g.staff else [],
         labels=labels,
         chart=chart,
         reference=reference,
         ml=review(factors,p["sex"],rows[-1],trend) if g.staff and rows else None,
         trend=trend,
         options=OPTIONS,
-        fields=fields,
+        fields={**fields,**{k:v[0] for k,v in {**NUMBERS,**CHOICES}.items()},
+                **{k:k.replace("_"," ") for k in OPTIONS}},
         factors=factors,
         revisions=revisions,
         reviews=list(
@@ -561,13 +644,24 @@ def visit(pid):
         # A changed predecessor can change the subsequent weight-loss alert.
         for changed in {day, old["day"] if old else day}:
             sql(
-                "update visits set ack=null,reviewer=null where id=(select id from visits where child=? and day>? and replaced=0 order by day limit 1) and ack is not null",
+                "update visits set ack=null,reviewer=null where id in (select id from visits where child=? and day>? and replaced=0 order by day limit 2) and ack is not null",
                 pid,
                 changed,
             )
+        if old:
+            sql("""UPDATE correction_requests SET resolved=?,reviewer=? WHERE visit=? AND resolved IS NULL""",
+                reason,g.user["id"],oldid)
+            retire(g.db,pid,"correction",oldid)
+        records = visits(pid)
+        latest = records[-1]
+        if latest["id"]==vid:
+            retire(g.db,pid,"monthly")
+        recorded = next(x for x in records if x["id"]==vid)
+        concern = recorded["warnings"] or monitor(records,p["sex"]).get("flags")
+        emit(g.db,pid,"concern" if concern else "changed",vid)
         audit("correct" if old else "assess", pid, vid)
         return redirect(f"/child/{pid}")
-    return render_template("visit.html", p=p, v=old or {})
+    return render_template("visit.html", p=p, v=old or {"premature":json.loads(p["factors"]).get("preterm")=="Yes","new":True})
 
 
 @app.post("/child/<int:pid>/action")
@@ -615,6 +709,16 @@ def action(pid):
                 g.user["id"],
                 field("note"),
             )
+    if kind=="schedule" and field("nurse",False):
+        nurse = int(field("nurse"))
+        if not one("SELECT id FROM users WHERE id=? AND role='nurse'",nurse):
+            abort(400)
+        sql("INSERT INTO assignments VALUES(?,?)",item,nurse)
+    if kind in ("schedule","complete"):
+        emit(g.db,pid,"plan",f"{kind}-{item}")
+        if kind=="complete":
+            for key in ("upcoming","overdue"):
+                retire(g.db,pid,key,item)
     audit(kind, pid, item)
     return redirect(f"/child/{pid}")
 
@@ -627,6 +731,7 @@ def download(pid):
     if not rows:
         abort(404)
     audit("report", pid)
+    emit(g.db,pid,"report",f"{rows[-1]['id']}-{p['version']}","family")
     trend = monitor(rows,p["sex"])
     return send_file(
         report(p, rows, plans(pid), labels, review(json.loads(p["factors"]),p["sex"],rows[-1],trend), trend),
@@ -636,8 +741,43 @@ def download(pid):
     )
 
 
+register(app,sql,one,child,staff,visits,plans,field,audit)
+
+
+@app.get("/healthz")
+def health():
+    db = connect()
+    try:
+        ok = db.execute("PRAGMA user_version").fetchone()[0]==2
+        return {"status":"ok" if ok else "unavailable"},200 if ok else 503
+    finally:
+        db.close()
+
+
+@app.get("/sw.js")
+def worker():
+    return app.send_static_file("sw.js")
+
+
 if __name__ == "__main__":
     from waitress import serve
 
-    print("GrowthAid AI   http://127.0.0.1:5055", flush=True)
-    serve(app, host="127.0.0.1", port=5055, clear_untrusted_proxy_headers=True)
+    from threading import Thread
+    def schedule():
+        while True:
+            try:
+                db = connect()
+                try:
+                    with db:
+                        process(db)
+                finally:
+                    db.close()
+            except sqlite3.Error:
+                app.logger.exception("Reminder processing failed")
+            time.sleep(3600)
+
+    Thread(target=schedule,daemon=True).start()
+    port = int(os.getenv("GROWTH_PORT","5055"))
+    print(f"GrowthAid AI   http://127.0.0.1:{port}",flush=True)
+    options = dict(trusted_proxy="127.0.0.1",trusted_proxy_headers={"x-forwarded-proto"}) if production else {}
+    serve(app,host="127.0.0.1",port=port,clear_untrusted_proxy_headers=True,**options)

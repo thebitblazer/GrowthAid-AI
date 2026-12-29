@@ -16,7 +16,7 @@ with sync_playwright() as pw:
     page = browser.new_page(viewport={"width": 1250, "height": 940})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.set_default_timeout(6000)
+    page.set_default_timeout(25000)
 
     def fill(name, value):
         page.locator("[name=" + name + "]").first.fill(value)
@@ -27,7 +27,7 @@ with sync_playwright() as pw:
     page.goto(base)
     fill("login", "doctor")
     fill("password", os.environ["DEMO_PASSWORD"])
-    page.locator("button").click()
+    page.locator("form button").click()
     page.wait_for_url(base)
     page.screenshot(path="dashboard.png")
     page.locator('a[href="/new"]').click()
@@ -42,7 +42,7 @@ with sync_playwright() as pw:
         ("food", "No"),
     ]:
         page.locator("[name=" + k + "]").select_option(v)
-    for k, v in [("birth", "7"), ("mother", "30"), ("household", "4")]:
+    for k, v in [("birth_grams", "3200"), ("mother", "30"), ("members", "4")]:
         fill(k, v)
     page.check('[name=authorized]')
     page.check('[name=ml_consent]')

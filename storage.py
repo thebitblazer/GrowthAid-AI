@@ -1,6 +1,7 @@
 import json
 import os
 import secrets
+import re
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
@@ -10,7 +11,18 @@ from werkzeug.security import generate_password_hash
 from growth import assess
 
 base = Path(__file__).resolve().parent
-folder = Path(os.getenv("GROWTH_HOME", base / "private"))
+mode = os.getenv("GROWTH_MODE","local")
+if mode not in ("local","demo","production"):
+    raise RuntimeError("Invalid GROWTH_MODE")
+production = mode=="production"
+folder = Path(os.getenv("GROWTH_HOME", base / "private")).resolve()
+if production and (not os.getenv("GROWTH_HOME") or folder.is_relative_to(base)
+                   or len(os.getenv("GROWTH_SECRET",""))<48
+                   or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*",os.getenv("GROWTH_HOST",""))
+                   or os.getenv("GROWTH_HTTPS")!="1"):
+    raise RuntimeError("Production requires external storage, secret, explicit host and HTTPS configuration")
+if mode=="demo" and folder != base/"private"/"demo":
+    raise RuntimeError("Use the isolated demo store")
 folder.mkdir(exist_ok=True, parents=True, mode=0o700)
 
 
@@ -23,10 +35,10 @@ def connect():
 
 
 def initialize(db):
-    if db.execute("pragma user_version").fetchone()[0] > 1:
+    if db.execute("pragma user_version").fetchone()[0] > 2:
         raise RuntimeError("Database newer than application")
     db.executescript((base / "schema.sql").read_text(encoding="utf8"))
-    if not (folder / "secret").exists():
+    if not production and not (folder / "secret").exists():
         with (folder / "secret").open("x") as f:
             f.write(secrets.token_hex(32))
 
@@ -114,7 +126,11 @@ if __name__ == "__main__":
     initialize(db)
     with db:
         command = sys.argv[1] if len(sys.argv) > 1 else "init"
-        if command == "init" and not db.execute("select 1 from users").fetchone():
+        if command == "init" and production:
+            print("Schema ready. Provision accounts with storage.py user.")
+        elif command == "init" and not db.execute("select 1 from users").fetchone():
+            if db.execute("select 1 from children").fetchone():
+                raise SystemExit("Existing records detected. Provision accounts explicitly.")
             pwd = secrets.token_urlsafe(13)
             seed(db, pwd)
             print("Fictional clinic created. Accounts: doctor, nurse, admin, family")
@@ -143,7 +159,10 @@ if __name__ == "__main__":
             path.touch(exist_ok=False)
             dest = sqlite3.connect(path)
             db.backup(dest)
+            if dest.execute("PRAGMA integrity_check").fetchone()[0]!="ok" or dest.execute("PRAGMA foreign_key_check").fetchone():
+                raise RuntimeError("Backup verification failed")
             dest.close()
+            print("Verified SQLite backup.")
         elif command == "purge":
             pid = int(sys.argv[2])
             if (

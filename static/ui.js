@@ -38,3 +38,85 @@ if(chart){
  }
  metric.addEventListener('change',draw);draw();
 }
+
+const install=document.querySelector('#install'), permit=document.querySelector('#permit');
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+let deferredInstall;
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  deferredInstall=event;
+  install.hidden=false;
+});
+install?.addEventListener('click',async()=>{
+  if(!deferredInstall)return;
+  await deferredInstall.prompt();
+  deferredInstall=null;
+  install.hidden=true;
+});
+permit?.addEventListener('click',async()=>{
+  const status=document.querySelector('#permission-status');
+  if(document.body.dataset.alerts!=='on'){
+    status.textContent='Select browser alerts and save preferences first.';
+    return;
+  }
+  try{
+    if(!('Notification' in window)||!('serviceWorker' in navigator))throw Error();
+    if(await Notification.requestPermission()!=='granted'){
+      status.textContent='Permission declined. In-app reminders remain available.';
+      return;
+    }
+    const reg=await navigator.serviceWorker.ready;
+    if(permit.dataset.key){
+      const base=permit.dataset.key.replace(/-/g,'+').replace(/_/g,'/');
+      const key=Uint8Array.from(atob(base),c=>c.charCodeAt(0));
+      const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+      const response=await fetch('/inbox/device',{method:'POST',body:new URLSearchParams({
+        csrf:document.querySelector('#preferences [name=csrf]').value,subscription:JSON.stringify(sub)
+      })});
+      if(response.status!==204)throw Error();
+      status.textContent='Device registered. Signing out removes remote alerts.';
+    }else status.textContent='Browser alerts enabled while the app is open.';
+  }catch{
+    status.textContent='Device alerts unavailable. Check your inbox instead.';
+  }
+});
+const badge=document.querySelector('#unread');
+if(badge){
+  let previous=Number(badge.textContent);
+  const timer=setInterval(async()=>{
+    try{
+      const response=await fetch('/inbox/count',{cache:'no-store'});
+      if(response.redirected||!response.ok){clearInterval(timer);return;}
+      const data=await response.json();
+      badge.textContent=data.unread;
+      const notify=data.unread>previous && data.browser;
+      previous=data.unread;
+      if(notify && 'Notification' in window && Notification.permission==='granted'){
+        const reg=await navigator.serviceWorker.ready;
+        await reg.showNotification('GrowthAid',{tag:'growthaid',body:'Open your inbox to review an update.'});
+      }
+    }catch{ /* The local inbox is authoritative. */ }
+  },60000);
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload();});
+const dob=document.querySelector('[name=dob]'), order=document.querySelector('[name=Birth_Order]');
+function applyApplicability(){
+  if(!dob?.value)return;
+  const [year,month,day]=dob.value.split('-').map(Number);
+  const now=new Date();
+  const age=(now.getFullYear()-year)*12+now.getMonth()+1-month-(now.getDate()<day);
+  for(const [name,disabled] of [['meals',age<6],['prior_months',order?.value==='First']]){
+    const input=document.querySelector('[name='+name+']');
+    const state=document.querySelector('[name='+name+'_state]');
+    if(!input||!state)continue;
+    input.disabled=disabled;
+    if(disabled)state.value='Not applicable';
+    else if(state.dataset.auto && state.value==='Not applicable')state.value='';
+    state.dataset.auto=disabled?'yes':'';
+  }
+}
+dob?.addEventListener('change',applyApplicability);
+order?.addEventListener('change',applyApplicability);
+applyApplicability();

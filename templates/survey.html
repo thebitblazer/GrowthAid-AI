@@ -1,4 +1,4 @@
-<section class="survey">
+<details class="survey"><summary>Optional research estimates · staff only</summary>
 <div class="eyebrow">Research only · {{ml.version}}</div>
 <h2>Current status estimates</h2>
 {% if ml.message %}<p>{{ml.message}}</p>{% endif %}
@@ -12,7 +12,8 @@
 {% for heading,items in [('Raises estimate',s.up),('Lowers estimate',s.down)] %}
 <h4>{{heading}}</h4>{% for field,value,reference,delta in items %}<p>{{field}} · {{value}} <b>{{'%+.2f'|format(delta)}} pp</b><small>Compared with {{reference}}</small></p>{% else %}<small>No material contribution</small>{% endfor %}{% endfor %}
 <small>Reference {{s.baseline}}% · moderate from {{s.low}}% · high from {{s.high}}%</small>
-</article>{% endfor %}</div>
+</article>{% endfor %}
+<article><h3>Wasting</h3><b>Probability withheld</b><p>Use measured WHO screening. Discrimination was near chance.</p><small>Test ROC-AUC {{ml.wasting_auc}}</small></article></div>
 <h3>Follow-up</h3><p>Check flagged measurements, discuss feeding and recent illness, and agree a review date with the clinician. Urgent WHO alerts take priority.</p>
 <details><summary>Evidence and limitations</summary><p>Bangladesh 2022 cross-sectional survey. Weak discrimination and no local clinical validation. Bands use the 33rd and 67th percentiles of calibration scores for comparison only. Up to three associations per direction are shown in percentage points (pp) relative to common training responses. They do not establish causes or protective effects.</p></details>
-{% endif %}</section>
+{% endif %}</details>

@@ -1,6 +1,8 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GrowthAid AI · Pediatric care</title><link rel="stylesheet" href="/static/style.css"><script src="/static/ui.js" defer></script></head>
-<body>
+<meta name="theme-color" content="#104e54"><link rel="manifest" href="/static/app.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-192.png"><title>GrowthAid AI · Pediatric care</title><link rel="stylesheet" href="/static/style.css"><script src="/static/ui.js" defer></script></head>
+<body data-alerts="{{'on' if g.browser else 'off'}}">
+<a class="skip" href="#main">Skip navigation</a>
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{session.csrf}}">{% endmacro %}
 {% macro idtag(p) %}GA-{{'%05d'|format(p.id)}}{% endmacro %}
 {% macro results(v) %}
@@ -8,10 +10,11 @@
 {% for k,a in v.indicators.items() %}<tr><td>{{labels[k]}} <small>{{k}}</small></td><td>{{a.z if a.z!=none else '—'}}</td><td>{{a.pct if a.pct!=none else '—'}}</td><td>{{a.label}}</td></tr>{% endfor %}
 </tbody></table></div>{% endmacro %}
 <header><nav><a class="brand" href="/"><svg width="34" height="34" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#107970"/><path d="M9 26V18M17 26V12M25 26V7" stroke="white" stroke-width="4" stroke-linecap="round"/><circle cx="9" cy="10" r="3" fill="#91e6c2"/></svg>GrowthAid <span>AI</span></a>
-{% if g.user %}<a href="/">{{'Overview' if g.staff else 'Family' if g.role=='caregiver' else 'Analytics'}}</a>{% if g.staff %}<a href="/?status=due">Follow-ups</a>{% endif %}
-{% if g.staff or g.role=='admin' %}<a href="/community">Community</a>{% endif %}
+{% if g.user %}<div class="navlinks"><a href="/">{{'Overview' if g.staff else 'Family' if g.role=='caregiver' else 'Analytics'}}</a>{% if g.staff %}<a href="/?status=due">Follow-ups</a>{% endif %}
+{% if g.staff or g.role=='admin' %}<a href="/community">Community</a>{% if g.staff %}<a href="/analytics">Analytics</a>{% endif %}{% endif %}
+</div>{% if g.staff or g.role=='caregiver' %}<a id="inbox" href="/inbox">Inbox <span class="badge" id="unread">{{g.unread}}</span></a>{% endif %}
 <form class="end" method="post" action="/logout">{{csrf()}}<small>{{g.user.login}} · {{g.role}}</small> <button class="plain">Sign out</button></form>{% endif %}</nav></header>
-<main>{% for message in get_flashed_messages() %}<p class="alert">{{message}}</p>{% endfor %}
+<main id="main">{% if mode=='demo' %}<div class="demo">Fictional clinic · isolated training environment</div>{% endif %}{% for message in get_flashed_messages() %}<p class="alert">{{message}}</p>{% endfor %}
 {% block content %}{% endblock %}</main>
-<footer>GrowthAid AI · Evaluation only · Use fictional data. Screening requires professional review. No diagnosis. Projections are illustrative.</footer>
+<footer><button id="install" class="plain" hidden>Install GrowthAid</button> GrowthAid AI · Evaluation only · Use fictional data. Screening requires professional review. No diagnosis. Projections are illustrative.</footer>
 </body></html>

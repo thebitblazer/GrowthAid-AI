@@ -150,3 +150,6 @@ auth.json
 !.env.example
 *.log.*
 *.tmp
+!/static/icon-192.png
+!/static/icon-512.png
+!/docs/family.png

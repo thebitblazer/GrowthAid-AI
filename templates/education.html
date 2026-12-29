@@ -1,0 +1,8 @@
+<section><div class="eyebrow">Education · review with your care team</div>
+<h2>Supporting growth</h2>
+{% if not g.staff and rows %}
+<p>{% if last.oedema %}Swelling can affect weight readings. Seek urgent assessment.{% elif last.warnings or trend.flags %}This growth check needs professional interpretation.{% else %}The latest measurements did not trigger a screening alert. Continue regular checks.{% endif %}</p>
+{% endif %}
+<ul>{% for text in education %}<li>{{text}}</li>{% endfor %}</ul>
+<small>General guidance only. Based on <a href="https://www.who.int/news-room/fact-sheets/detail/infant-and-young-child-feeding" rel="noreferrer">WHO feeding guidance</a> and <a href="https://nhm.gov.in/images/pdf/programmes/child-health/guidelines/Enhancing-optimal-IYCF-practices.pdf" rel="noreferrer">India’s National Health Mission</a>. No diagnosis or treatment advice.</small>
+</section>

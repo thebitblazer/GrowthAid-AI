@@ -6,12 +6,13 @@
 <a href="/?status={{k}}" class="stat {{'selected' if status==k}}"><span>{{title}}</span><strong>{{n}}</strong></a>{% endfor %}</div>{% endif %}
 {% if g.staff and late %}<div class="alert bar"><b>{{late}} overdue follow-up{{'s' if late!=1}}</b><a href="/?status=late">Open overdue list →</a></div>{% endif %}
 <section><div class="bar"><h2>{{'Patient records' if g.staff else 'Growth records'}}</h2>
+{% if g.role=='nurse' %}<a class="plain" href="/?status=mine">Assigned to me</a>{% endif %}
 <form method="post" class="inline">{{csrf()}}<input name="q" type="search" placeholder="Search name or ID" aria-label="Search name or ID" value="{{q}}">
-<select name="status" aria-label="Filter">{% for k,t in [('','All children'),('review','Needs review'),('due','Open follow-ups'),('late','Overdue')] %}<option value="{{k}}" {{'selected' if k==status}}>{{t}}</option>{% endfor %}</select><button>Search</button></form></div>
-<div class="scroll"><table><thead><tr><th>Child</th><th>Born</th><th>Latest visit</th><th>Screening</th><th>Next check</th></tr></thead><tbody>
+<select name="status" aria-label="Filter">{% if g.role=='nurse' %}<option value="mine" {{'selected' if status=='mine'}}>My assignments</option>{% endif %}{% for k,t in [('','All children'),('review','Needs review'),('due','Open follow-ups'),('late','Overdue')] %}<option value="{{k}}" {{'selected' if k==status}}>{{t}}</option>{% endfor %}</select><button>Search</button></form></div>
+<div class="scroll roster"><table><thead><tr><th>Child</th><th>Born</th><th>Latest visit</th><th>Screening</th><th>Next check</th></tr></thead><tbody>
 {% for p in rows %}<tr><td><a class="person" href="/child/{{p.id}}"><i>{{p.name[0]}}</i><span>{{p.name}}<small>{{idtag(p)}}</small></span></a></td>
 <td>{{p.dob}}</td><td>{{p.latest.day if p.latest else 'No visits'}}</td>
-<td>{% if p.review %}<span class="badge warn">Needs review</span>{% elif p.latest %}<span class="badge">{{'Reviewed' if p.latest.warnings else 'Recorded'}}</span>{% else %}—{% endif %}</td>
+<td>{% if p.pending %}<span class="badge warn">Correction requested</span>{% elif p.review %}<span class="badge warn">Needs review</span>{% elif p.latest %}<span class="badge">{{'Reviewed' if p.latest.warnings else 'Recorded'}}</span>{% else %}—{% endif %}</td>
 <td class="{{'late' if p.due and p.due<g.today}}">{{p.due or '—'}}</td></tr>{% else %}<tr><td colspan="5">No matching records.</td></tr>{% endfor %}
 </tbody></table></div></section>
 {% if g.staff and recent %}<section><h2>Recent assessments</h2><div class="grid">{% for p in recent %}<a href="/child/{{p.id}}">{{p.name}}<small>{{p.latest.day}} · {{p.latest.kg}} kg</small></a>{% endfor %}</div></section>{% endif %}

@@ -1,0 +1,16 @@
+{% extends 'base.html' %}{% block content %}
+<section class="signin">
+{% if code %}
+<h1>Family invitation</h1><p>For {{p.name}}. Share privately with the verified guardian. Valid once for 24 hours. Creating another code replaces this one.</p>
+<label>Activation code<input readonly value="{{code}}" id="invite-code"></label>
+<p>Ask the guardian to open Activate family access on the sign-in page.</p><a href="/child/{{p.id}}">Return to record</a>
+{% else %}
+<h1>Activate family access</h1>
+<p>Ask a clinic staff member for a private invitation after identity verification.</p>
+<form method="post">{{csrf()}}
+<label>Activation code<input name="code" maxlength="100" autocomplete="off" required></label>
+<label>Choose a username<input name="login" minlength="3" maxlength="60" autocomplete="username" required></label>
+<label>New password · at least 12 characters<input type="password" name="password" minlength="12" maxlength="128" autocomplete="new-password" required></label>
+<label><input type="checkbox" name="agree" value="yes" required> I am the authorized guardian and agree to linked access and in-app reminders. I can withdraw in the family portal.</label>
+<button>Activate account</button></form><p><a href="/login">Back to sign in</a></p>
+{% endif %}</section>{% endblock %}

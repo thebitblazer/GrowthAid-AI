@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% block content %}
+<div class="eyebrow">Family portal · {{g.today}}</div>
+<div class="bar"><h1>My children</h1><a class="plain" href="/inbox">Manage reminders</a></div>
+<div class="grid family">{% for p in rows %}<section>
+<div class="bar"><h2>{{p.name}}</h2><span class="badge">{{idtag(p)}}</span></div>
+{% if p.latest %}<small>Last growth check · {{p.latest.day}}</small>
+<div class="readings"><b>{{p.latest.kg}} kg</b><b>{{p.latest.cm}} cm</b></div>
+{% if p.latest.warnings or p.trend_alert %}<p class="alert">Please review this check with the care team.</p>{% else %}<p>Keep following the clinic’s monitoring plan.</p>{% endif %}
+{% else %}<p>Waiting for the first growth check.</p>{% endif %}
+<p class="{{'late' if p.due and p.due<g.today}}">{{'Overdue' if p.due and p.due<g.today else 'Next follow-up'}} · {{p.due or 'None scheduled'}}</p>
+<a class="btn" href="/child/{{p.id}}">View growth record →</a></section>
+{% else %}<section><h2>No linked children</h2><p>Contact your clinic to arrange authorized access.</p></section>{% endfor %}</div>
+<section><h2>When to seek help</h2><p>Contact a health worker for poor feeding or weight loss. Seek urgent care for swelling of both feet, inability to drink or unusual drowsiness. Never wait for a reminder during an emergency.</p></section>
+{% endblock %}

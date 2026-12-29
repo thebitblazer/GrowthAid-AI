@@ -117,10 +117,14 @@ def report(p, rows, plans, labels, ml, trend):
         line(flag + " - review with clinician")
     for unit,mid,lo,hi in trend.get("ranges", []):
         line(f"30-day scenario {mid} {unit} ({lo} to {hi} by recent rates). Unvalidated.")
+    for point in trend.get("horizons",[]):
+        line(f"Constant WHO Z scenario at +{point['days']} days: {point['kg']} kg, {point['size']} cm. Illustration only.")
     if ml["scores"]:
         line("Survey estimates / " + ml["version"], "Heading2")
         line("Bangladesh 2022, current profile at latest visit age. Research estimates only. Never use for triage.")
         for s in ml["scores"]:
+            if s["name"]=="Wasting":
+                continue
             line(f"{s['name']} {s['probability']}% - {s['band']} relative to survey scores (test AUC {s['auc']:.3f})")
         if ml["missing"]:
             line("Imputed: " + ", ".join(ml["missing"]))
@@ -155,5 +159,34 @@ def report(p, rows, plans, labels, ml, trend):
         )
 
     doc.build(parts, onFirstPage=footer, onLaterPages=footer)
+    buf.seek(0)
+    return buf
+
+def family_report(p,rows,plans,guidance):
+    """Only include family-visible measurements and shared instructions."""
+    buf = BytesIO()
+    doc = SimpleDocTemplate(buf,pagesize=A4,title="Family growth summary")
+    styles = getSampleStyleSheet()
+    if "Local" in pdfmetrics.getRegisteredFontNames():
+        for key in ("Heading1","Heading2","BodyText"):
+            styles[key].fontName = "Local"
+    parts = []
+
+    def line(text,key="BodyText"):
+        parts.append(Paragraph(escape(str(text)),styles[key]))
+
+    line("GrowthAid · Family summary","Heading1")
+    line(p["name"])
+    line("Recorded measurements","Heading2")
+    for v in rows:
+        line(f"{v['day']}   /   {v['kg']} kg   /   {v['cm']} cm")
+    line("Discuss with your care team","Heading2")
+    for text in guidance:
+        line(text)
+    for plan in plans:
+        if not plan["completed"]:
+            line(plan["due"]+" · "+plan["plan"])
+    line("Education only. Seek clinical review for growth concerns. WHO infant and young child feeding guidance.")
+    doc.build(parts)
     buf.seek(0)
     return buf

@@ -1,0 +1,174 @@
+"""Run only as a script. Creates a disposable synthetic server on an ephemeral loopback port."""
+from datetime import date,timedelta
+import os
+from pathlib import Path
+import secrets
+import tempfile
+import threading
+
+
+def day(n):
+    return str(date.today()-timedelta(days=n))
+
+
+def walkthrough(browser,base,width,folder,password):
+    context = browser.new_context(viewport={"width":width,"height":900})
+    page = context.new_page()
+    page.set_default_timeout(25000)
+    errors = []
+    page.on("pageerror",lambda exc:errors.append(str(exc)))
+    page.on("response",lambda r:errors.append(r.status) if r.status>=500 else None)
+
+    def fit():
+        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),page.url
+
+    def click(text):
+        page.get_by_text(text,exact=True).first.click()
+
+    def fill(name,text):
+        page.locator(f'[name="{name}"]').first.fill(str(text))
+
+    def login(role):
+        page.goto(base+"/login")
+        fill("login",role)
+        fill("password",password)
+        click("Sign in →")
+        page.wait_for_url(base+"/")
+        fit()
+
+    def logout():
+        click("Sign out")
+        page.wait_for_url(base+"/login")
+
+    login("nurse")
+    click("＋ Register child")
+    name=f"Fictional Example {width}"
+    fill("name",name)
+    fill("dob",day(480))
+    page.select_option('[name="sex"]',"2")
+    page.select_option('[name="guardian"]',"4")
+    page.check('[name="authorized"]')
+    page.select_option('[name="diarrhoea"]',"Yes")
+    fill("maternal_cm","155")
+    fit()
+    click("Save record")
+    page.wait_for_url("**/child/*")
+    url=page.url
+    for n,w,h in [(120,9,74),(90,9.3,75),(60,9.5,76),(30,9.6,77),(0,9.2,78)]:
+        click("＋ Assessment")
+        fill("day",day(n))
+        fill("kg",w)
+        fill("cm",h)
+        fill("note","Internal review only")
+        page.select_option('[name="posture"]',"L")
+        page.select_option('[name="oedema"]',"no")
+        fit()
+        click("Review screening →")
+        click("Save assessment")
+        page.wait_for_url(url)
+    page.get_by_text("+90 days",exact=False).first.wait_for()
+    assert page.locator("#chart circle").count()==5
+    fit()
+    click("Request correction")
+    fill("reason","Confirm the last reading")
+    click("Send for doctor review")
+    logout()
+    login("doctor")
+    page.goto(url)
+    click("Correct measurement")
+    fill("reason","Scale rechecked")
+    fill("kg",9.1)
+    click("Review screening →")
+    click("Save assessment")
+    page.wait_for_url(url)
+    assert "Superseded" in page.locator("body").inner_text()
+    page.locator("summary").filter(has_text="Schedule follow-up").click()
+    fill("due",day(-3))
+    fill("plan","Bring your growth card")
+    page.select_option('[name=nurse]',"2")
+    click("Schedule")
+    page.get_by_text("Bring your growth card").first.wait_for()
+    with page.expect_download() as download:
+        click("PDF report ↓")
+    assert download.value.path().read_bytes().startswith(b"%PDF")
+    page.goto(base+"/analytics")
+    fit()
+    page.goto(base+"/community?scope=state")
+    fit()
+    assert page.locator(".district progress").count()>=12
+    logout()
+    login("family")
+    assert "78.0 cm" in page.locator(".readings").first.inner_text()
+    assert name in page.locator("body").inner_text()
+    page.goto(url)
+    fit()
+    assert "Internal review only" not in page.content()
+    assert "Bring your growth card" in page.content()
+    assert page.locator("#chart circle").count()==5
+    page.screenshot(path=folder/f"family-{width}.png")
+    with page.expect_download() as download:
+        click("Family PDF ↓")
+    assert download.value.path().read_bytes().startswith(b"%PDF")
+    assert page.goto(base+"/child/2").status==404
+    assert page.goto(url+"/visit").status==403
+    page.goto(base+"/inbox")
+    fit()
+    assert name in page.locator("body").inner_text()
+    assert "within seven days" in page.content()
+    click("Mark all read")
+    page.wait_for_url(base+"/inbox")
+    assert page.locator("#unread").inner_text()=="0"
+    logout()
+    login("nurse")
+    click("Assigned to me")
+    assert name in page.locator("body").inner_text()
+    page.goto(url)
+    fill("note","Completed by nurse")
+    click("Complete")
+    page.get_by_text("Completed by nurse").first.wait_for()
+    page.goto(base+"/")
+    fit()
+    page.screenshot(path=folder/f"dashboard-{width}.png")
+    page.evaluate("navigator.serviceWorker.ready")
+    page.wait_for_function("navigator.serviceWorker.controller !== null")
+    paths=page.evaluate("async()=> (await (await caches.open('growthaid-public-v1')).keys()).map(r=>new URL(r.url).pathname)")
+    assert set(paths)=={"/static/"+x for x in ["style.css","ui.js","offline.html","icon-192.png","icon-512.png"]},paths
+    context.set_offline(True)
+    page.goto(url)
+    assert "Connection needed" in page.content() and name not in page.content()
+    context.set_offline(False)
+    assert not errors,errors
+    context.close()
+    print(f"Workflow passed at {width}px",flush=True)
+
+
+def main():
+    root = Path(__file__).resolve().parent
+    tmp = root/"private"/"tmp"
+    tmp.mkdir(parents=True,exist_ok=True)
+    if (root/"private/browser").is_dir():
+        os.environ.setdefault("PLAYWRIGHT_BROWSERS_PATH",str(root/"private/browser"))
+    os.environ["GROWTH_MODE"]="local"
+    os.environ["GROWTH_HOME"]=tempfile.mkdtemp(dir=tmp)
+    from app import app
+    from storage import connect,seed
+    from werkzeug.serving import make_server
+    from playwright.sync_api import sync_playwright
+    password=secrets.token_urlsafe(20)
+    with connect() as db:
+        seed(db,password)
+    db.close()
+    server=make_server("127.0.0.1",0,app)
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(executable_path=os.getenv("CHROME_PATH") or None)
+            for width in [1366,390,768]:
+                walkthrough(browser,"http://127.0.0.1:"+str(server.server_port),width,Path(os.environ["GROWTH_HOME"]),password)
+            browser.close()
+    finally:
+        server.shutdown()
+
+
+if __name__=="__main__":
+    main()

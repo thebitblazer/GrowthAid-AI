@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block content %}
+<div class="eyebrow">Care coordination</div>
+<div class="bar"><h1>Notifications</h1><form method="post">{{csrf()}}<button class="plain" name="action" value="all">Mark all read</button></form></div>
+<div class="columns"><section><h2>Recent activity</h2>
+{% for n in items %}<article class="bar">
+<div><small>{{n.created}} UTC {% if not n.seen %}<span class="badge">Unread</span>{% endif %}</small>
+<a href="/child/{{n.child}}">{{n.name}}</a><div>{{titles[n.kind]}}</div></div>
+{% if not n.seen %}<form method="post">{{csrf()}}<input name="item" type="hidden" value="{{n.id}}"><button class="plain" name="action" value="read">Mark read</button></form>{% endif %}
+</article>{% else %}<p>No notifications yet. Your scheduled visits will appear here.</p>{% endfor %}
+<small>Latest 100 items, unread first. Open the record for current status.</small></section>
+<section><h2>Preferences</h2>
+<form method="post" id="preferences">{{csrf()}}
+<label><input type="checkbox" name="reminders" {{'checked' if prefs.reminders}}> Monthly checks and follow-up reminders</label>
+<label><input type="checkbox" name="updates" {{'checked' if prefs.updates}}> New assessments, concerns and reports</label>
+<label><input type="checkbox" name="browser" {{'checked' if prefs.browser}}> Allow generic browser alerts</label>
+<button name="action" value="preferences">Save preferences</button></form>
+<p>Preferences affect new items. Clinical warnings remain on the record.</p>
+<button type="button" class="plain" id="permit" data-key="{{pushkey}}">Enable on this device</button><p id="permission-status" role="status">Save browser consent first. {% if pushkey %}Enabling this device registers a generic reminder with your browser push provider.{% else %}Local alerts require a supported browser with the app open.{% endif %} Enable only on a personal device.</p>
+</section></div>{% endblock %}

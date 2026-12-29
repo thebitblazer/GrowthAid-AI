@@ -1,4 +1,4 @@
-﻿import csv
+import csv
 from functools import lru_cache
 from pathlib import Path
 
@@ -27,3 +27,18 @@ def districts():
         return sorted([(f"{r[1].strip()} · {r[0].strip()}",[percent(r[i]) for i in METRICS])
                        for r in reader],key=lambda r:r[0])
 
+
+
+@lru_cache(maxsize=1)
+def states():
+    """Unweighted medians across reporting districts, never state prevalence."""
+    from statistics import median
+    grouped = {}
+    for district,values in districts():
+        state = district.split(" · ")[0]
+        grouped.setdefault(state,[]).append(values)
+    def summary(values):
+        valid = [v for v in values if v is not None]
+        return round(median(valid),1) if valid else None
+    return [(f"{state} ({len(rows)} districts)",[summary(items) for items in zip(*rows)])
+            for state,rows in grouped.items()]

@@ -1,0 +1,14 @@
+{% if g.staff and not p.guardian %}
+<details><summary>Invite a caregiver</summary><form method="post" action="/child/{{p.id}}/invite">{{csrf()}}
+<label><input type="checkbox" name="verified" value="yes" required> I verified this guardian’s identity and permission to view this record.</label><button>Create private invitation</button></form></details>
+{% elif not g.staff %}
+<details><summary>Access and consent</summary><p>Local survey estimates are {{'enabled for clinic staff' if factors.ml_consent else 'off'}}. Withdrawing stops future scoring and hides prior estimates. Clinical records remain.</p>
+<form method="post" action="/child/{{p.id}}/consent">{{csrf()}}{% if factors.ml_consent %}<button name="choice" value="withdraw">Withdraw research consent</button>{% endif %}</form>
+<form method="post" action="/child/{{p.id}}/consent">{{csrf()}}<label><input type="checkbox" required> Remove my access to this child and withdraw survey consent. Staff must authorize any new link.</label><button class="plain" name="choice" value="unlink">Remove access</button></form></details>
+{% endif %}
+{% if requests %}<section><h2>Correction requests</h2>
+{% for cr in requests %}<article><b>{{cr.day}}</b><p>{{cr.reason}}</p>
+{% if cr.resolved %}<small>Reviewed · {{cr.resolved}}</small>{% elif g.role=='doctor' %}
+<a href="/child/{{p.id}}/visit?correct={{cr.visit}}">Correct measurement</a>
+<form method="post" action="/child/{{p.id}}/dismiss">{{csrf()}}<input type="hidden" name="item" value="{{cr.id}}"><label>Reason to retain original<input required name="reason" maxlength="800"></label><button>Close without change</button></form>
+{% else %}<span class="badge warn">Awaiting doctor review</span>{% endif %}</article>{% endfor %}</section>{% endif %}

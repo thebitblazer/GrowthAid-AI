@@ -14,7 +14,14 @@ from survey_model import MODEL, OPTIONS, SCHEMA, VERSION
 def load():
     import joblib
     # Only load trusted, locally built artifacts. No user-supplied paths.
-    version, schema, models = joblib.load(MODEL)
+    import hashlib
+    import os
+    trusted = os.getenv("GROWTH_MODEL_SHA256","5734af305d317556bc1302eefe0500cee81a18f4a95a3f9ee21560dcc046c032")
+    with MODEL.open("rb") as stream:
+        if hashlib.file_digest(stream,"sha256").hexdigest()!=trusted.lower():
+            raise ValueError("Unapproved survey bundle digest")
+        stream.seek(0)
+        version, schema, models = joblib.load(stream)
     if version != VERSION or schema != SCHEMA:
         raise ValueError("Model schema mismatch")
     return models, json.loads(MODEL.with_suffix(".json").read_text())["outcomes"]
@@ -47,17 +54,21 @@ def explain(model, values):
     return float(p[-2]), float(p[0]), factors
 
 
-def estimate(profile, sex, months):
+def estimate(profile, sex, months, *, routine=False):
     missing = [k for k in OPTIONS if profile.get(k) not in OPTIONS[k]]
     result = dict(version=VERSION, missing=[k.replace("_"," ") for k in missing], scores=[])
     if profile.get("ml_consent") is not True:
         return dict(result,message="Optional model off. Record guardian consent in Edit profile to enable.")
     if type(months) is not int or not 0 <= months < 60 or type(sex) is not int or sex not in (1,2):
         return dict(result,message="Outside supported ages or sex categories.")
+    if any(profile.get(k) is not None and profile[k] not in OPTIONS[k] for k in missing):
+        return dict(result,message="Unrecognized survey response. Verify the recorded information.")
     if len(missing)>2:
         return dict(result,message="Too little information. Complete at least seven survey fields in Edit profile.")
     values = dict(Child_Age=SCHEMA["Child_Age"][months//12],Child_Sex=SCHEMA["Child_Sex"][sex-1])
     values.update({k:profile[k] for k in OPTIONS if k not in missing})
+    if not MODEL.is_file():
+        return dict(result,message="Optional research bundle unavailable. WHO screening remains available.")
     try:
         models, report = load()
         sensitivity = []
@@ -69,6 +80,8 @@ def estimate(profile, sex, months):
             ],columns=list(SCHEMA))
         scores = []
         for name,(model,(low,high)) in models.items():
+            if routine and name=="Wasting":
+                continue
             p, baseline, factors = explain(model, values)
             if missing:
                 alt = model.predict_proba(variants)[:,1]*100
@@ -91,7 +104,13 @@ def estimate(profile, sex, months):
 
 def review(profile, sex, visit, trend=None):
     """WHO and history determine follow-up prompts independently of survey scores."""
-    result = estimate(profile,sex,visit["months"])
+    from storage import production
+    if production:
+        result = dict(version=VERSION,missing=[],scores=[],message="Research estimates disabled in production.")
+    else:
+        result = estimate(profile,sex,visit["months"],routine=True)
+    if result["scores"]:
+        result["wasting_auc"] = round(next(r["auc"] for r in load()[1]["Wasting"] if r["selected"]),3)
     guidance = []
     alerts = visit["warnings"]
     if any("Urgent" in warning or "Severe wasting" in warning for warning in alerts):
@@ -181,5 +200,13 @@ def monitor(rows, sex=None):
         if sex in (1,2):
             tracking = {k:round(track_curve(name,sex,b["days"],b[k],30),2)
                         for k,name in (("kg","wei"),("size","len"))}
-    return dict(flags=flags,ranges=ranges,velocity=velocity,tracking=tracking)
-
+    horizons = []
+    if tracking:
+        for horizon,minimum in ((30,3),(60,4),(90,5)):
+            if (len(recent)<minimum or b["days"]+horizon>=1826
+                    or b["days"]<731<=b["days"]+horizon):
+                break
+            horizons.append(dict(days=horizon,**{
+                k:round(track_curve(name,sex,b["days"],b[k],horizon),2)
+                for k,name in (("kg","wei"),("size","len"))}))
+    return dict(flags=flags,ranges=ranges,velocity=velocity,tracking=tracking,horizons=horizons)
