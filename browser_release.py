@@ -66,7 +66,31 @@ def walkthrough(browser,base,width,folder,password):
         click("Review screening →")
         click("Save assessment")
         page.wait_for_url(url)
-    page.get_by_text("+90 days",exact=False).first.wait_for()
+        expected = max(0, (120-n)//30-1)
+        assert page.locator(".projection-point").count()==expected
+        assert page.locator(".history-end").count()==int(expected>0)
+        assert page.locator("#projection-panel").is_visible()==bool(expected)
+    page.locator("#projection-panel").get_by_text("+90 days",exact=True).wait_for()
+    for key,unit in (("kg","kg"),("size","cm"),("bmi",None),("WAZ-z",None),("kg","kg")):
+        page.select_option("#metric",key)
+        assert page.locator(".projection-point").count()==(3 if unit else 0)
+        assert page.locator("#projection-panel").is_visible()==bool(unit)
+        assert page.locator("#chart polyline:not(.projection-line)").count()==3
+        assert page.locator("#chart").evaluate("c=>c.scrollWidth<=c.clientWidth+1")
+        if unit:
+            assert page.locator(".projection-line").evaluate("""line=>{
+                const point=line.points[0], last=document.querySelector('#chart circle:last-of-type');
+                return point.x===last.cx.baseVal.value && point.y===last.cy.baseVal.value;
+            }""")
+            for i,n in enumerate((30,60,90)):
+                card=page.locator(".projection-dates>div").nth(i)
+                assert card.locator("time").inner_text()==day(-n)
+                value=card.locator("b:visible").inner_text()
+                assert value.endswith(" "+unit)
+                page.locator(".projection-point").nth(i).hover()
+                assert value in page.locator("#readout").inner_text()
+                assert day(-n) in page.locator("#readout").inner_text()
+            fit()
     assert page.locator("#chart circle").count()==5
     fit()
     click("Request correction")
@@ -102,6 +126,7 @@ def walkthrough(browser,base,width,folder,password):
     assert name in page.locator("body").inner_text()
     page.goto(url)
     fit()
+    assert page.locator(".projection-point").count()==0
     assert "Internal review only" not in page.content()
     assert "Bring your growth card" in page.content()
     assert page.locator("#chart circle").count()==5
@@ -131,7 +156,11 @@ def walkthrough(browser,base,width,folder,password):
     page.screenshot(path=folder/f"dashboard-{width}.png")
     page.evaluate("navigator.serviceWorker.ready")
     page.wait_for_function("navigator.serviceWorker.controller !== null")
-    paths=page.evaluate("async()=> (await (await caches.open('growthaid-public-v1')).keys()).map(r=>new URL(r.url).pathname)")
+    paths=page.evaluate("""async()=>{
+        const names=await caches.keys();
+        const requests=await Promise.all(names.map(async name=>(await caches.open(name)).keys()));
+        return requests.flat().map(r=>new URL(r.url).pathname);
+    }""")
     assert set(paths)=={"/static/"+x for x in ["style.css","ui.js","offline.html","icon-192.png","icon-512.png"]},paths
     context.set_offline(True)
     page.goto(url)

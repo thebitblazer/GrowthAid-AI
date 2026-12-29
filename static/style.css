@@ -62,7 +62,7 @@ summary{padding-block:4px}
 .family .btn{display:block}
 h1,h2,h3,summary,article,a,li{overflow-wrap:anywhere}
 .grid select,.grid label,.columns>*{min-width:0}
-#chart svg{min-width:330px}
+#chart svg{display:block;font-size:13px}
 #chart{overflow:auto}
 @media(max-width:960px){
   nav{padding-block:12px;gap:14px}
@@ -117,3 +117,17 @@ h1,h2,h3,summary,article,a,li{overflow-wrap:anywhere}
   nav #inbox{white-space:nowrap}
   nav .plain{font-size:13px}
 }
+
+#legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:#365261}
+#legend span{display:flex;align-items:center;gap:6px}
+#legend span::before{content:"";width:24px;border-top:3px solid #007467}
+#legend .projection-key::before{border-top:3px dashed #175ec4}
+#legend .reference-key::before{border-top:2px dotted #867040}
+#chart .projection-point{cursor:pointer}
+#chart [tabindex]:is(:hover,:focus){stroke:#142f49;stroke-width:3;outline:none}
+#projection-panel{background:#eff6ff;color:#154f9f;padding:12px;margin-bottom:14px;border-radius:10px;font-size:14px}
+#projection-panel small{display:block;color:#405c79}
+.projection-dates{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.projection-dates>div{flex:1 0 78px}
+.projection-dates time,.projection-dates b{display:block;font-variant-numeric:tabular-nums}
+.projection-dates time{font-size:13px;color:#243f59}

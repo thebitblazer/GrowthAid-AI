@@ -1,4 +1,4 @@
-const version='growthaid-public-v1';
+const version='growthaid-public-v2';
 const assets=['/static/style.css','/static/ui.js','/static/offline.html','/static/icon-192.png','/static/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(
   caches.open(version).then(cache=>cache.addAll(assets)).then(()=>self.skipWaiting())

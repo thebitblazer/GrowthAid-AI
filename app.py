@@ -515,8 +515,16 @@ def profile(pid):
     if not g.staff:
         for point in chart:
             point.pop("indicators")
+    projections = []
+    if g.staff and trend.get("horizons"):
+        last_day = date.fromisoformat(rows[-1]["day"])
+        projections = [
+            dict(point, day=(last_day + timedelta(days=point["days"])).isoformat())
+            for point in trend["horizons"]
+        ]
+    span = max(45, projections[-1]["days"]) if projections else 45
     reference = (
-        curves(p["sex"], max(0, rows[0]["days"] - 45), min(1826, rows[-1]["days"] + 45))
+        curves(p["sex"], max(0, rows[0]["days"] - 45), min(1826, rows[-1]["days"] + span))
         if rows
         else {}
     )
@@ -542,6 +550,7 @@ def profile(pid):
                           WHERE v.child=? ORDER BY cr.id DESC""",pid)) if g.staff else [],
         labels=labels,
         chart=chart,
+        projections=projections,
         reference=reference,
         ml=review(factors,p["sex"],rows[-1],trend) if g.staff and rows else None,
         trend=trend,
