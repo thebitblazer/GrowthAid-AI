@@ -1,6 +1,6 @@
 <section><h2>Birth, maternal health and daily care</h2>
-<p>Optional. Use measured values when available. Leave blank if unknown. For children under six months, leave solid meal frequency blank.</p>
-<small>For the optional wasting estimate, record exact birth order, current maternal age, household size, education and residence. Leave source and facility codes blank unless verified against the Phase 4 codebook. Improved or unimproved status alone cannot identify a code.</small>
+<p>Use recorded values only. Meal counts apply from six months.</p>
+<details><summary>Wasting model inputs</summary>For the optional wasting estimate, record exact birth order, current maternal age, household size, education and residence. Leave source and facility codes blank unless verified against the Phase 4 codebook. Improved or unimproved status alone cannot identify a code.</details>
 <div class="grid">{% for k,(label,lo,hi,step) in numbers.items() %}
 <div><label>{{label}}<input type="number" name="{{k}}" step="{{step}}" min="{{lo}}" max="{{hi}}" value="{{factors[k] if factors.get(k) is number else ''}}"></label>
 <select name="{{k}}_state" aria-label="{{label}} status"><option value="">Recorded or unknown</option>{% for item in special %}<option {{'selected' if factors.get(k)==item}}>{{item}}</option>{% endfor %}</select></div>{% endfor %}

@@ -2,7 +2,7 @@
 <div class="eyebrow">India · NFHS-5 · 2019–21</div>
 <h1>Community nutrition</h1><div class="inline"><a class="plain" href="/community">Districts</a><a class="plain" href="/community?scope=state">States and territories</a></div>
 {% if data %}
-{% if scope=='state' %}<p>Unweighted district medians by state or territory. These are descriptive comparisons, not official state estimates. Non-numeric values are omitted.</p>{% endif %}
+{% if scope=='state' %}<p>Unweighted district medians · Unofficial state comparisons. Missing values excluded.</p>{% endif %}
 <p>{{data|length}} {{'survey districts' if scope=='district' else 'states and territories'}} · Ministry of Health and Family Welfare, Government of India / IIPS</p>
 <section><form method="get" id="districts"><input type="hidden" name="scope" value="{{scope}}"><div class="grid">
 {% for key in ['a','b'] %}{% set current=indices[loop.index0] %}
@@ -14,7 +14,7 @@
 {% for id in indices %}{% set v=data[id][1][i] %}
 <div><span>{{data[id][0]}}</span>{% if v!=none %}<progress aria-label="{{label}} {{data[id][0]}}" value="{{v}}" max="100"></progress><b>{{v}}%</b>{% else %}Unavailable{% endif %}</div>
 {% endfor %}</article>{% endfor %}
-<p>Education covers all women aged 15–49. Mother-specific schooling is unavailable. District estimates describe populations and never enter child scores.</p></section>{% else %}<section>District data unavailable. Install the authorized NFHS-5 district extract to enable comparison.</section>{% endif %}
+<p>Education covers women aged 15–49. District statistics are separate from child assessments.</p></section>{% else %}<section>District data unavailable. Install the authorized NFHS-5 district extract to enable comparison.</section>{% endif %}
 <section><div class="eyebrow">National comparison · under five</div><h2>India · NFHS-5 and NFHS-6</h2>
 <div class="grid">{% for label,a,b in [('Stunting',35.5,29.3),('Severe wasting',7.7,5.2),('Underweight',32.1,31.8)] %}
 <div class="stat"><b>{{label}}</b><small>2019–21 · {{a}}%</small><progress max="100" value="{{a}}"></progress>

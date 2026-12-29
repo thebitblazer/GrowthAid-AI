@@ -1,6 +1,45 @@
 document.querySelector('#back')?.addEventListener('click',()=>history.back());
 document.querySelectorAll('form').forEach(f=>f.addEventListener('submit',()=>f.setAttribute('aria-busy','true')));
 window.addEventListener('pageshow',()=>document.querySelectorAll('form').forEach(f=>f.removeAttribute('aria-busy')));
+// Each opening rechecks authorization, consent and record revision on the server.
+document.querySelectorAll('details.survey').forEach(panel=>{
+ const form=panel.querySelector('form'), target=panel.querySelector('.research-results');
+ const pending=new Map();
+ function clear(){
+  pending.forEach(c=>c.abort());
+  pending.clear();
+  target.replaceChildren();
+ }
+ panel.addEventListener('toggle',async event=>{
+  const section=event.target;
+  if(section!==panel&&!section.dataset.outcome)return;
+  if(section===panel)clear();
+  else pending.get(section)?.abort();
+  const content=section===panel?target:section.querySelector('div');
+  content.replaceChildren();
+  if(!section.open||!panel.open)return;
+  const controller=new AbortController();
+  pending.set(section,controller);
+  content.textContent='Loading…';
+  const body=new FormData(form);
+  if(section.dataset.outcome)body.set('outcome',section.dataset.outcome);
+  try{
+   const response=await fetch(form.action,{method:'POST',body,
+     cache:'no-store',redirect:'error',signal:controller.signal});
+   if(!response.ok)throw Error();
+   const html=await response.text();
+   if(!controller.signal.aborted)content.innerHTML=html;
+  }catch{
+   if(!controller.signal.aborted){
+    clear();
+    target.textContent='Estimates unavailable. Refresh the record and check consent.';
+   }
+  }finally{
+   if(pending.get(section)===controller)pending.delete(section);
+  }
+ },true);
+ window.addEventListener('pagehide',()=>{clear();panel.open=false;});
+});
 const chart=document.getElementById('chart'),metric=document.getElementById('metric');
 if(chart){
  const rows=JSON.parse(chart.dataset.series),refs=JSON.parse(chart.dataset.reference);
@@ -8,6 +47,7 @@ if(chart){
  const panel=document.querySelector('#projection-panel');
  const out=document.querySelector('#readout');
  function draw(){
+  const width=Math.max(260,chart.clientWidth),right=width-22;
   const [key,attr]=metric.value.split('-');
   const unit={kg:' kg',size:' cm',bmi:' kg/m²'}[key] || (attr==='pct'?'%':' SD');
   const pts=rows.map(r=>{
@@ -26,7 +66,6 @@ if(chart){
   const ref=refs[key]||refs.kg.map(([d])=>attr==='z'?[d,-2,0,2]:[d,2.28,50,97.72]);
   const values=ref.flatMap(r=>r.slice(1)).concat([...pts,...future].map(p=>p[1]).filter(Number.isFinite));
   const low=Math.min(...values),high=Math.max(...values),start=ref[0][0],end=ref.at(-1)[0];
-  const width=Math.max(260,chart.clientWidth),right=width-22;
   const X=d=>48+(right-48)*(d-start)/(end-start),Y=v=>222-192*(v-low)/(high-low);
   const coords=points=>points.map(([d,v])=>X(d)+','+Y(v)).join(' ');
   let s='<svg viewBox="0 0 '+width+' 276" role="group" aria-label="Growth by age in days">';
@@ -57,7 +96,12 @@ if(chart){
   });
   chart.innerHTML=s+'</svg>';
   out.textContent=latest;
-  chart.querySelectorAll('[tabindex]').forEach(c=>['focus','pointerenter','click'].forEach(ev=>c.addEventListener(ev,()=>out.textContent=c.textContent)));
+ }
+ for(const event of ['focusin','pointerover','click']){
+  chart.addEventListener(event,e=>{
+   const point=e.target.closest('[tabindex]');
+   if(point)out.textContent=point.textContent;
+  });
  }
  metric.addEventListener('change',draw);
  draw();

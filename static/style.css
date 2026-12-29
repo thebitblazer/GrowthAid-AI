@@ -131,3 +131,20 @@ h1,h2,h3,summary,article,a,li{overflow-wrap:anywhere}
 .projection-dates>div{flex:1 0 78px}
 .projection-dates time,.projection-dates b{display:block;font-variant-numeric:tabular-nums}
 .projection-dates time{font-size:13px;color:#243f59}
+
+main{padding-top:20px}
+main section,main .stat{padding:18px;margin-bottom:14px}
+main details{padding:13px 16px;margin-bottom:12px}
+main :is(section,details) :is(p,ul){margin-block:8px}
+main h2{font-size:19px;margin:0 0 12px}
+main :is(h1,h2,section,details){scroll-margin-top:16px}
+.shortcuts{gap:8px 18px;margin:4px 0 16px;font-size:14px}
+main details details,.scoregrid details{padding:8px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;background:none;margin:10px 0 0}
+.scoregrid{margin-top:12px}
+.scoregrid h3{margin:0}
+.scoregrid small{display:block}
+.scoregrid article{overflow-wrap:anywhere}
+#guidance li+li{margin-top:5px}
+@media(max-width:600px){main section,main .stat,main details{padding:13px}main h2{font-size:18px}.shortcuts{gap:8px 14px}}
+main .stats>.stat{margin-bottom:0}
+main .stats{margin-bottom:14px}

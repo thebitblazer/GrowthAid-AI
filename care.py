@@ -59,41 +59,49 @@ def history(form, months, order):
 
 def education(f,months,latest,plans):
     advice = []
-    if latest and latest["warnings"]:
-        urgent = any("Urgent" in w or "Severe wasting" in w for w in latest["warnings"])
-        advice.append("Seek urgent clinical assessment now." if urgent else
-                      "A measurement needs review. Contact the care team about the latest growth check.")
     if latest:
-        descriptions = {"HAZ":"Length or height is low for age.",
-                        "WAZ":"Weight is low for age.",
-                        "WFL":"Weight is low for length.","WFH":"Weight is low for height."}
-        for key,text in descriptions.items():
-            label = latest["indicators"].get(key,{}).get("label","")
-            if any(x in label for x in ("stunting","underweight","wasting")):
-                advice.append(text+" Ask the care team to confirm this measurement.")
+        flags = latest["warnings"]
+        if any("Urgent" in w or "Severe wasting" in w for w in flags):
+            advice.append("Seek urgent clinical assessment now.")
+        elif flags:
+            advice.append("Confirm flagged measurements with the care team.")
+        if latest.get("premature"):
+            advice.append("Ask a specialist to review gestational age and growth.")
+        indicators = latest["indicators"]
+        low = []
+        for key, text in (("HAZ","height for age"),("WAZ","weight for age"),
+                          ("WFL","weight for length"),("WFH","weight for height")):
+            label = indicators.get(key,{}).get("label","")
+            if any(term in label for term in ("stunting","underweight","wasting")):
+                low.append(text)
             if label in ("Overweight","Obesity"):
-                advice.append("Weight is high for measured size. Discuss the growth pattern with the care team.")
+                advice.append("Review high weight for size with the care team.")
+        if low:
+            advice.append("Discuss low " + " and ".join(low) + " with the clinician.")
     if f.get("illness")=="Yes" or f.get("diarrhoea")=="Yes":
-        advice.append("Recent illness was recorded. Review feeding, fluids and recovery with a clinician. Seek urgent care for inability to drink or unusual drowsiness.")
+        advice.append("Review fluids and feeding after illness. Seek urgent care for inability to drink or unusual drowsiness.")
     if months>=60:
-        advice.append("Ask the clinic to transfer monitoring to the appropriate older-child chart.")
+        advice.append("Ask the clinic to switch to an older-child growth chart.")
     elif months<6:
-        advice.append("For the first six months WHO recommends exclusive breastfeeding where possible. Ask for feeding support if needed.")
-        if f.get("complementary")=="Yes" or f.get("breastfeeding")=="No":
-            advice.append("The recorded feeding pattern merits an individual discussion with the care team.")
+        advice.append("Discuss the current feeding pattern with the clinic." if f.get("complementary")=="Yes" or f.get("breastfeeding")=="No"
+                      else "Ask for support with exclusive breastfeeding through six months.")
     elif months<24:
-        advice.append("From six months, offer safe, varied complementary foods and continue breastfeeding where possible through age two or longer.")
-        if f.get("complementary")=="No" or f.get("meals")==0 or f.get("diet")=="No":
-            advice.append("The recorded feeding history suggests reviewing meal frequency, texture and variety with a health worker.")
+        advice.append("Review meal frequency, texture and variety with a health worker."
+                      if f.get("complementary")=="No" or f.get("meals")==0 or f.get("diet")=="No"
+                      else "Offer varied complementary foods and continue breastfeeding where possible.")
     else:
-        advice.append("Offer regular meals with varied grains, vegetables, fruit and protein foods. Review portions and growth at the next check.")
-    if f.get("food")=="No":
-        advice.append("Food access is a concern. Ask the clinic about local nutrition support.")
+        advice.append("Offer regular meals with grains, vegetables, fruit and protein foods.")
+    if f.get("food")=="No" or f.get("Wealth_Index")=="Poor":
+        advice.append("Ask the clinic about local food support.")
     if f.get("water")=="No" or "Unimproved" in (f.get("Drinking_Water"),f.get("Toilet_Facility")):
-        advice.append("Water or sanitation was flagged. Discuss safe drinking water and wash hands with soap before preparing food.")
+        advice.append("Use safe water and wash hands with soap before preparing food.")
+    if f.get("care")=="No":
+        advice.append("Ask about community follow-up options.")
+    if f.get("Mother_Education")=="No education":
+        advice.append("Request a feeding demonstration in your preferred language.")
     if f.get("vaccines") in ("No record","Review needed"):
-        advice.append("Bring any vaccination record to the clinic for review.")
+        advice.append("Bring the vaccination record for review.")
     due = next((p["due"] for p in plans if not p["completed"]),None)
     if due:
-        advice.append("Next recorded follow-up date · "+due+". Contact the clinic if this has passed.")
+        advice.append(f"Follow up on {due}. Contact the clinic if overdue.")
     return advice

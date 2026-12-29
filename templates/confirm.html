@@ -1,4 +1,6 @@
 {% extends 'base.html' %}{% block content %}<h1>Review before saving</h1><section><h2>{{p.name}} · {{form.day}}</h2>
 <p>{{v.days}} days · {{form.kg}} kg · {{form.cm}} cm measured · {{v.size}} cm standardized · BMI {{v.bmi or 'withheld'}}</p>
-{% for w in v.warnings %}<p class="alert">{{w}}</p>{% endfor %}{{results(v)}}{% include 'survey.html' %}<p>{{form.note}}</p>
+{% for w in v.warnings %}<p class="alert">{{w}}</p>{% endfor %}{{results(v)}}
+{% if v.premature or 'Preterm' in v.warnings|join(' ') %}<p>Confirm gestational age with a specialist.</p>{% endif %}
+{% if 'Urgent' in v.warnings|join(' ') or 'Severe wasting' in v.warnings|join(' ') %}<p class="alert">Seek urgent clinical assessment now.</p>{% endif %}{% include 'survey.html' %}<p>{{form.note}}</p>
 <form method="post">{% for k,x in form.items() if k!='save' %}<input type="hidden" name="{{k}}" value="{{x}}">{% endfor %}<button name="save" value="yes">Save assessment</button> <button type="button" class="plain" id="back">Revise</button></form></section>{% endblock %}

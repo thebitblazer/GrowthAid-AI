@@ -6,14 +6,14 @@
 <label>Date of birth<input required type="date" name="dob" max="{{g.today}}" value="{{p.dob}}"></label>
 <label>WHO reference sex<select required name="sex"><option value="">Choose</option><option value="1" {{'selected' if p.sex==1}}>Male</option><option value="2" {{'selected' if p.sex==2}}>Female</option></select></label>
 <label>Authorized caregiver<select name="guardian"><option value="">None</option>{% for u in guardians %}<option value="{{u.id}}" {{'selected' if p.guardian==u.id}}>{{u.login}}</option>{% endfor %}</select></label></div>
-<label><input type="checkbox" name="authorized" value="yes"> Guardian authorized this new caregiver link</label><p> Changing the caregiver on an existing record resets research consent. Obtain fresh consent before enabling it again. Birth date and reference sex lock after the first visit.</p>
+<label><input type="checkbox" name="authorized" value="yes"> Guardian authorized this new caregiver link</label><p> Changing caregivers requires fresh research consent. Birth date and sex lock after the first visit.</p>
 <label>Medical and nutritional history<textarea maxlength="800" name="history">{{p.history}}</textarea></label></section>
-<section><h2>Family, feeding and environment</h2><p>Optional. Leave unknown responses blank. These details cannot determine eligibility for care.</p><div class="grid">
+<section><h2>Family, feeding and environment</h2><p>Optional · Leave unknown answers blank.</p><div class="grid">
 {% for k,t in fields.items() if k not in ('birth','household') or factors.get(k)!=none %}<label>{{t}}
 {% if k in ['mother','birth','household'] %}<input type="number" name="{{k}}" value="{{factors[k] or ''}}" min="{{ {'mother':14,'birth':3,'household':2}[k] }}" max="{{ {'mother':45,'birth':11,'household':7}[k] }}">
 {% else %}<select name="{{k}}"><option value="">Unknown</option><option {{'selected' if factors[k] in [1,'Yes']}}>Yes</option><option {{'selected' if factors[k] in [0,'No']}}>No</option></select>{% endif %}</label>{% endfor %}</div></section>
 {% include 'options.html' %}<section><h2>Optional survey assessment</h2>
-<p>For the latest assessment date. Use current maternal age, survey wealth category and improved facility classifications only when known. Source type and actual water safety are separate questions.</p>
+<p>Use current survey categories only when known. Water source and safety are separate.</p>
 <div class="grid">{% for k,values in options.items() %}<label>{{k|replace('_',' ')}}
 <select name="{{k}}"><option value="">Unknown</option>{% for v in values %}<option {{'selected' if factors.get(k)==v}}>{{v}}</option>{% endfor %}</select></label>{% endfor %}</div>
 <label><input type="checkbox" name="ml_consent" value="yes" {{'checked' if factors.ml_consent}}> Guardian consents to local research estimates</label>

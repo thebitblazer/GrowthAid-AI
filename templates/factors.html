@@ -1,0 +1,9 @@
+<small>Reference {{score.baseline}}% · {{'calibrated log odds' if is_wasting else 'percentage points vs common answers'}}</small>
+{% for title,items in [('Raises estimate',score.up),('Lowers estimate',score.down)] %}
+<h4>{{title}}</h4>
+{% for item in items %}
+<p>{{item[0]}} · {{item[1]}} <b>{{'%+.3f'|format(item[-1]) if is_wasting else '%+.2f pp'|format(item[-1])}}</b>
+{% if not is_wasting %}<small>Compared with {{item[2]}}</small>{% endif %}</p>
+{% else %}<small>No material contribution</small>{% endfor %}
+{% endfor %}
+{% if not is_wasting %}<small>Moderate from {{score.low}}% · High from {{score.high}}%</small>{% endif %}

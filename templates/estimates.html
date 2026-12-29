@@ -1,0 +1,26 @@
+<small>Current status only · Limited accuracy. Use WHO screening for care.</small>
+{% if ml.message %}<p>BDHS · {{ml.message}}</p>{% endif %}
+{% if ml.missing and ml.scores %}<small>BDHS missing · {{ml.missing|join(', ')}}</small>{% endif %}
+<div class="scoregrid">{% for s in ml.scores %}<article>
+<h3>{{s.name}}</h3><small>{{ml.version}}</small><strong>{{s.probability}}%</strong> <span class="badge">{{s.band}} relative</span>
+<progress aria-label="{{s.name}}" max="100" value="{{s.probability}}"></progress>
+<small>Test ROC-AUC {{s.auc}}{% if s.auc<0.55 %} · near chance{% endif %}</small>
+<details data-outcome="{{s.name}}"><summary>Contributing factors</summary><div aria-live="polite"></div></details>
+</article>{% endfor %}
+{% if wasting %}<article id="wasting-card">
+<h3>Wasting</h3><small>{{wasting.version}}</small>
+{% if wasting.probability is defined %}
+<strong>{{wasting.probability}}%</strong>
+<progress aria-label="Wasting" max="100" value="{{wasting.probability}}"></progress>
+{% else %}<p>{{wasting.message}}</p>{% endif %}
+<small>Test ROC-AUC {{wasting.auc}}</small>
+<small>Indian extract · provenance unverified</small>
+{% if wasting.probability is defined %}
+<details data-outcome="Wasting"><summary>Tree SHAP contributions</summary><div aria-live="polite"></div></details>
+{% if wasting.missing %}<p>Missing · {{wasting.missing|join(', ')}}</p>
+{% endif %}
+{% endif %}
+</article>{% endif %}</div>
+<details><summary>Methods and limitations</summary>
+<p>BDHS22-v1 bands follow calibration percentiles 33 and 67. Effects are percentage points (pp) from common training responses. Missing answers use training modes.</p>
+<p>Phase 4 uses a separate test population of 35,626 children. Missing numeric inputs use training medians and flags. Missing categories stay explicit. SHAP effects include missingness. Each card shows up to three associations per direction. These do not establish causes.</p></details>

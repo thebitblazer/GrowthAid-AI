@@ -3,8 +3,7 @@
 <h1>{{'Patient overview' if g.staff else 'My children'}}</h1></div>
 {% if g.staff %}<a class="btn" href="/new">＋ Register child</a>{% endif %}</div>
 {% if g.staff %}<div class="stats">{% for title,n,k in [('Registered children',allrows|length,''),('Needs review',allrows|selectattr('review')|list|length,'review'),('Open follow-ups',allrows|selectattr('due')|list|length,'due'),('Overdue',late,'late')] %}
-<a href="/?status={{k}}" class="stat {{'selected' if status==k}}"><span>{{title}}</span><strong>{{n}}</strong></a>{% endfor %}</div>{% endif %}
-{% if g.staff and late %}<div class="alert bar"><b>{{late}} overdue follow-up{{'s' if late!=1}}</b><a href="/?status=late">Open overdue list →</a></div>{% endif %}
+<a href="/?status={{k}}" class="stat {{'late' if k=='late' and n}} {{'selected' if status==k}}"><span>{{title}}</span><strong>{{n}}</strong></a>{% endfor %}</div>{% endif %}
 <section><div class="bar"><h2>{{'Patient records' if g.staff else 'Growth records'}}</h2>
 {% if g.role=='nurse' %}<a class="plain" href="/?status=mine">Assigned to me</a>{% endif %}
 <form method="post" class="inline">{{csrf()}}<input name="q" type="search" placeholder="Search name or ID" aria-label="Search name or ID" value="{{q}}">

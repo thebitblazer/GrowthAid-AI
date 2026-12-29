@@ -1,15 +1,16 @@
 {% extends 'base.html' %}{% block content %}
-<a href="/">← Overview</a>
+<a href="/">← {{ "Overview" if g.staff else "My children" }}</a>
 <div class="bar"><div><h1>{{p.name}}</h1><p>{{idtag(p)}} · Born {{p.dob}} · {{'Female' if p.sex==2 else 'Male'}}</p></div>
 {% if g.staff %}<div class="inline"><a href="/child/{{p.id}}/edit">Edit profile</a>{% if rows %}<a class="plain" href="/child/{{p.id}}/report">PDF report ↓</a>{% endif %}<a class="btn" href="/child/{{p.id}}/visit">＋ Assessment</a></div>{% elif rows %}<a class="plain" href="/child/{{p.id}}/summary">Family PDF ↓</a>{% endif %}</div>
+{% if rows %}<div class="inline shortcuts"><a href="#growth">Growth chart</a><a href="#plans">Follow-ups</a><a href="#guidance">Next steps</a><a href="#visits">Visit history</a>{% if g.staff and mode!="production" and factors.ml_consent %}<a href="#estimates">Research</a>{% endif %}</div>{% endif %}
 {% include 'linking.html' %}
-{% if g.staff %}<details><summary>History and family assessment</summary><p>{{p.history or 'History unavailable'}}</p><div class="grid">{% for k,t in fields.items() %}<div><small>{{t}}</small>{{('Yes' if factors[k] else 'No') if k in ['milk','smoke'] and factors.get(k)!=none else (factors.get(k) if factors.get(k)!=none else 'Unknown')}}</div>{% endfor %}</div></details>{% endif %}
+{% if g.staff %}<details><summary>History and family assessment</summary><p>{{p.history or 'History unavailable'}}</p><div class="grid">{% for k,t in fields.items() if factors.get(k)!=none %}<div><small>{{t}}</small>{{('Yes' if factors[k] else 'No') if k in ['milk','smoke'] and factors.get(k)!=none else (factors.get(k) if factors.get(k)!=none else 'Unknown')}}</div>{% endfor %}</div></details>{% endif %}
 {% if rows %}{% set last=rows[0] %}
 <div class="stats">{% for k,t in [('Last visit',last.day),('Age at visit',last.months|string+' months'),('Weight',last.kg|string+' kg'),('Measured size',last.cm|string+' cm')] %}<div class="stat"><span>{{k}}</span><b>{{t}}</b></div>{% endfor %}</div>
 {% if last.warnings %}<div class="alert">{{last.warnings|join(' · ') if g.staff else 'Please discuss these measurements with your care team.'}} {% if last.oedema or 'Severe wasting' in last.warnings|join(' ') %}Seek urgent clinical assessment.{% endif %}</div>{% endif %}
-{% if g.staff %}<section><div class="bar"><h2>WHO screening · {{last.day}}</h2><a href="#visits">Visit history ↓</a></div>
-{{results(last)}}<small>WHO Child Growth Standards · birth through 59 months. Verify abnormal measurements and review with the clinician.</small></section>{% endif %}
-<div class="columns"><section><div class="bar"><h2>Growth history</h2><select id="metric" aria-label="Chart measurement"><option value="kg">Weight (kg)</option><option value="size">Length / height (cm)</option><option value="bmi">BMI (kg/m²)</option>
+{% if g.staff %}<section><h2>WHO screening</h2>
+{{results(last)}}</section>{% endif %}
+<div class="columns"><section id="growth"><div class="bar"><h2>Growth history</h2><select id="metric" aria-label="Chart measurement"><option value="kg">Weight (kg)</option><option value="size">Length / height (cm)</option><option value="bmi">BMI (kg/m²)</option>
 {% if g.staff %}{% for k in ['HAZ','WAZ','BAZ','WHZ'] %}<option value="{{k}}-z">{{k}} · Z-score</option><option value="{{k}}-pct">{{k}} · percentile</option>{% endfor %}{% endif %}</select></div>
 <div id="chart" data-projections="{{projections|tojson|forceescape}}" data-series="{{chart|tojson|forceescape}}" data-reference="{{reference|tojson|forceescape}}"></div>
 <div id="legend">
@@ -19,8 +20,8 @@
 </div><p id="readout" aria-live="polite"></p>
 {% if projections %}
 <div id="projection-panel" hidden>
-<strong>Illustrative projections · not clinically validated</strong>
-<small>Assumes the latest WHO Z-score stays constant.</small>
+<strong>Illustrative projections · unvalidated</strong>
+
 <div class="projection-dates">
 {% for point in projections %}<div>
 <small>+{{point.days}} days</small><time datetime="{{point.day}}">{{point.day}}</time>
@@ -28,8 +29,8 @@
 </div>{% endfor %}
 </div></div>
 {% endif %}
-<small>Size uses recumbent length through day 730 and standing height thereafter. Weight with oedema can be misleading.</small></section>
-<section><h2>Follow-ups</h2>
+<small>Length through day 730, then standing height.{% if last.oedema %} Oedema can distort weight.{% endif %}</small></section>
+<section id="plans"><h2>Follow-ups</h2>
 {% for a in plans %}<article><b class="{{'late' if not a.completed and a.due<g.today}}">{{a.due}} · {{'Completed' if a.completed else 'Overdue' if a.due<g.today else 'Scheduled'}}</b><p>{{a.plan}}</p>{% if g.staff and a.assigned %}<small>Assigned nurse · {{a.assigned}}</small>{% endif %}
 {% if a.completed %}<small>Closed {{a.completed}}</small>{% if g.staff %}<p>{{a.outcome}}</p>{% endif %}
 {% elif g.staff %}<form method="post" action="/child/{{p.id}}/action">{{csrf()}}<input type="hidden" name="item" value="{{a.id}}"><label>Outcome<input name="note" required maxlength="800"></label><button name="kind" value="complete" class="plain">Complete</button></form>{% endif %}</article>
@@ -38,30 +39,29 @@
 {% endif %}
 {% include 'education.html' %}
 {% if g.staff %}
-{% if rows %}<section><h2>Monthly monitoring</h2>
-{% for flag in trend.flags %}<p class="alert">{{flag}} · clinician review advised</p>{% endfor %}
-{% if trend.horizons %}<h3>Illustrative WHO curve tracking</h3>
-<p>Assumes the latest Z-scores stay constant. The 60-day scenario is an unvalidated interpolation. Weight evidence comes from quarterly observations only.</p>
-<div class="grid">{% for point in projections %}<div class="stat"><small>+{{point.days}} days · {{point.day}}</small><b>{{point.kg}} kg · {{point.size}} cm</b></div>{% endfor %}</div>
-<small>Three, four or five consecutive monthly visits enable 30, 60 or 90 days respectively. Longer horizons stop at the posture transition and age limit.</small>{% endif %}
-{% for unit,mid,lo,hi in trend.ranges %}<p><b>30 days after {{last.day}} · {{mid}} {{unit}}</b> · recent-rate range {{lo}}–{{hi}} {{unit}}</p>
-{% else %}<p>Projection withheld. Requires at least three suitable measurements 21–45 days apart within one posture reference. Check dates, age, severe flags, oedema and preterm history.</p>{% endfor %}
-<small>Median recent rate with slowest and fastest scenarios. Actual growth can fall outside this range. No validated forecast.</small></section>
-{% include 'survey.html' %}{% else %}<section>Add a measurement to assess growth and review survey estimates.</section>{% endif %}
+{% if rows %}
+{% if trend.flags %}<div class="alert"><b>Review growth trend</b><ul>{% for flag in trend.flags %}<li>{{flag}}</li>{% endfor %}</ul></div>{% endif %}
+{% if trend.velocity %}<p><b>Change per 30 days</b> · {{'%+.2f'|format(trend.velocity.kg)}} kg · {{'%+.2f'|format(trend.velocity.size)}} cm</p>{% endif %}
+<details><summary>{{'Projection method and recent rates' if projections else 'Why projections are unavailable'}}</summary>
+<p>Constant WHO Z-scores over 30, 60 or 90 days require three, four or five visits 21–45 days apart. Check age, posture changes, measurement quality, severe alerts, preterm birth and oedema.</p>
+{% if projections %}<p>The 60-day scenario is unvalidated. Weight evidence comes from quarterly observations.</p>{% endif %}
+{% for unit,mid,lo,hi in trend.ranges %}<p>30 days after {{last.day}} · {{mid}} {{unit}} · recent-rate range {{lo}}–{{hi}} {{unit}}</p>{% endfor %}
+{% if trend.ranges %}<small>Median and extreme recent rates give scenarios, not prediction intervals.</small>{% endif %}</details>
+{% include 'survey.html' %}{% else %}<section>Add a measurement to start screening.</section>{% endif %}
 {% endif %}
 <h2 id="visits">Visit history</h2>
 {% for v in rows %}<details {{'open' if loop.first}}><summary>{{v.day}} · {{v.kg}} kg · {{v.cm}} cm {{'lying' if v.posture=='L' else 'standing'}} {{' · Review needed' if v.warnings and not v.ack}}</summary>
-{% if g.staff and mode!="production" and factors.ml_consent and v.survey %}<p>Saved at visit · {{v.survey.version}} · research only
+{% if g.staff and mode!="production" and factors.ml_consent and v.survey %}<p>Saved at visit · {{v.survey.version}}
 {% for s in v.survey.scores if s.name!='Wasting' %} · {{s.name}} {{s.probability}}%{% endfor %}</p>{% endif %}
 <p>Age {{v.days}} days · Standardized size {{v.size}} cm · BMI {{v.bmi or 'withheld'}}{% if v.delta is defined %} · Weight change {{'%+.3f'|format(v.delta)}} kg{% endif %}</p>
 {% if g.staff %}{% if not loop.first %}{{results(v)}}{% endif %}<p>{{v.note}}</p>
 {% if v.reason %}<p>Correction · {{v.reason}}</p>{% endif %}
-{% if v.warnings %}<p class="alert">{{v.warnings|join(' · ')}}</p>{% endif %}
+{% if v.warnings and not loop.first %}<p class="alert">{{v.warnings|join(' · ')}}</p>{% endif %}
 {% if v.ack %}<p>Reviewed · {{v.ack}}</p>{% elif v.warnings or (loop.first and trend.flags) %}
 <form method="post" class="inline" action="/child/{{p.id}}/action">{{csrf()}}<input type="hidden" name="item" value="{{v.id}}"><input name="note" required maxlength="800" placeholder="Review notes and action" aria-label="Review notes"><button name="kind" value="ack">Acknowledge</button></form>{% endif %}
 {% if g.role=='doctor' %}<p><a href="/child/{{p.id}}/visit?correct={{v.id}}">Correct record</a></p>{% elif g.role=='nurse' %}<details><summary>Request correction</summary>
 <form method="post" action="/child/{{p.id}}/request">{{csrf()}}<input type="hidden" name="item" value="{{v.id}}"><label>Proposed change and reason<input name="reason" required maxlength="800"></label><button>Send for doctor review</button></form></details>{% endif %}
-{% elif v.warnings %}<p>Discuss this visit with your clinician.</p>{% endif %}</details>
+{% elif v.warnings and not loop.first %}<p>Discuss this visit with your clinician.</p>{% endif %}</details>
 {% else %}<section>No assessments yet. The first visit will start the growth chart.</section>{% endfor %}
 {% if revisions %}<details><summary>Superseded measurements</summary>{% for v in revisions %}<p>#{{v.id}} · {{v.day}} · {{v.kg}} kg · {{v.cm}} cm · {{v.note}} {{v.ack or ''}}</p>{% endfor %}</details>{% endif %}
 {% if reviews %}<details><summary>Review history</summary>{% for r in reviews %}<p>Visit #{{r.visit}} · {{r.stamp}} UTC · {{r.note}}</p>{% endfor %}</details>{% endif %}

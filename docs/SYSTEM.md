@@ -50,6 +50,7 @@ HTML forms use session cookies and a hidden csrf field on every POST. The shorth
 | GET/POST / | Role dashboard and search |
 | GET/POST /new, C/edit, C/visit | Staff profile and assessment forms. Visit accepts day, kg, cm, posture, oedema and record version. Doctor correction requires reason |
 | GET C | Staff or linked caregiver, filtered chart and history |
+| POST C/research | Staff with current consent, local or demo only. Send version and latest visit ID, or day for an unsaved preview. Optional outcome requests one explanation. Returns a no-store HTML fragment. |
 | POST C/action | Staff schedule, complete or acknowledge |
 | POST C/request, C/dismiss, C/invite | Staff request, doctor dismissal, staff invitation |
 | POST C/consent | Linked caregiver withdrawal or unlink |

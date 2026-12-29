@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 from .prepare import OUT,TARGETS,SEED
-from .train import design,load_part,predict
+from .train import design,load_part,margin
 from .evaluate import bundle
 
 
@@ -33,7 +33,8 @@ def contributions(obj,d):
         field = {"first":"order","age_band":"age"}.get(field,field)
         effects[field] = effects.get(field,0)+coef*parts[:,j]
     out = pd.DataFrame(effects)
-    p = predict(obj,d)
+    raw = margin(obj,x)
+    p = obj["calibrator"].predict_proba(raw.reshape(-1,1))[:,1]
     if not np.allclose(expit(base+out.sum(axis=1).to_numpy()),p,atol=2e-6,rtol=0):
         raise ValueError("SHAP reconstruction failed")
     return out,base,p

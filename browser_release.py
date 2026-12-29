@@ -81,11 +81,19 @@ def walkthrough(browser,base,width,folder,password):
         assert page.locator(".history-end").count()==int(expected>0)
         assert page.locator("#projection-panel").is_visible()==bool(expected)
     if (Path(__file__).resolve().parent/"private/phase4/wasting/XGBoost.joblib").is_file():
+        assert not page.locator("#wasting-card").count()
         page.locator("details.survey > summary").click()
+        page.locator("#wasting-card progress").wait_for()
         card = page.locator("#wasting-card")
         if (Path(__file__).resolve().parent/"models/bdhs.joblib").is_file():
             assert page.locator(".scoregrid article progress").count()==3
         assert "Tree SHAP" in card.inner_text()
+        assert "calibrated log odds" not in card.inner_text()
+        card.locator("summary").click()
+        card.get_by_text("calibrated log odds",exact=False).wait_for()
+        for details in page.locator(".scoregrid details:not([data-outcome=Wasting])").all():
+            details.locator("summary").click()
+            details.get_by_text("percentage points vs",exact=False).wait_for()
         assert "Test ROC-AUC 0.6021" in card.inner_text()
         assert 0 <= float(card.locator("progress").get_attribute("value")) <= 100
         fit()

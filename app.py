@@ -1,9 +1,13 @@
+import hashlib
 import json
 import os
 import secrets
 import sqlite3
 import time
-from collections import Counter
+from collections import Counter, OrderedDict
+from functools import lru_cache
+from itertools import groupby
+from threading import Lock
 from datetime import date, timedelta
 
 from flask import (
@@ -22,7 +26,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from growth import age, assess, curves
 from report import report
-from support import review, monitor
+from support import review, monitor, estimate
 from wasting import card as wasting_card
 from survey_model import OPTIONS
 from districts import districts, METRICS
@@ -109,7 +113,7 @@ def before():
         sql("begin immediate")
     if request.endpoint not in ("login","activate") and not g.user:
         return redirect("/login")
-    if g.user and (g.staff or g.role=="caregiver"):
+    if g.user and (g.staff or g.role=="caregiver") and request.endpoint!="research":
         if request.endpoint!="count":
             session.modified=True
         g.unread = one("""SELECT count(*) FROM notifications n JOIN children c ON n.child=c.id
@@ -225,6 +229,15 @@ def visits(pid):
     return unpack(sql("select * from visits where child=? and replaced=0 order by day",pid))
 
 
+def weight_warning(prev,row):
+    if not prev or row["oedema"] or prev["oedema"] or round(row["kg"]-prev["kg"],3)>=0:
+        return None
+    if row["days"] > 4:
+        return "Weight loss • verify measurement and review"
+    if prev["days"] == 0 and row["kg"] < 0.9 * prev["kg"]:
+        return "Early weight loss above 10% • prompt assessment"
+
+
 def unpack(source):
     rows = []
     for v in source:
@@ -233,13 +246,9 @@ def unpack(source):
         if rows:
             prev = rows[-1]
             r["delta"] = round(r["kg"] - prev["kg"], 3)
-            if r["delta"] < 0 and not (r["oedema"] or prev["oedema"]):
-                if r["days"] > 4:
-                    r["warnings"].append("Weight loss • verify measurement and review")
-                elif prev["days"] == 0 and r["kg"] < 0.9 * prev["kg"]:
-                    r["warnings"].append(
-                        "Early weight loss above 10% • prompt assessment"
-                    )
+            warning = weight_warning(prev,r)
+            if warning:
+                r["warnings"].append(warning)
         rows.append(r)
     return rows
 
@@ -264,7 +273,7 @@ def home():
     status = request.form.get("status", request.args.get("status", ""))
     from collections import defaultdict
     history_rows = defaultdict(list)
-    for row in sql("""SELECT v.child,v.day,v.kg,v.cm,v.oedema,v.premature,json_remove(v.result,'$.survey') AS result,v.ack FROM visits v
+    for row in sql("""SELECT v.child,v.day,v.kg,v.cm,v.oedema,v.premature,CASE WHEN instr(v.result,'"survey"') THEN json_remove(v.result,'$.survey') ELSE v.result END AS result,v.ack FROM visits v
             JOIN children c ON v.child=c.id WHERE v.replaced=0 AND (? OR c.guardian=?)
             ORDER BY v.child,v.day""",int(g.staff),g.user["id"]):
         history_rows[row["child"]].append(row)
@@ -280,8 +289,8 @@ def home():
         int(g.staff),
         g.user["id"],
     ):
-        v = unpack(history_rows[p["id"]])
-        trend_alert = bool(monitor(v).get("flags"))
+        v = unpack(history_rows.pop(p["id"], ()))
+        trend_alert = bool(monitor(v, flags_only=True).get("flags"))
         data.append(
             dict(
                 **p,
@@ -348,7 +357,6 @@ def analytics():
         abort(403)
     period = request.args.get("period", "all")
     start = str(date.today() - timedelta(days={"30": 30, "90": 90}.get(period, 36500)))
-    patients = list(sql("select id,registered,factors from children"))
     counts = {
         k: Counter()
         for k in [
@@ -361,40 +369,39 @@ def analytics():
             "Follow-up status",
         ]
     }
-    from collections import defaultdict
-    clinical,follow = defaultdict(list),defaultdict(list)
-    for v in sql("""SELECT child,day,kg,oedema,json_remove(result,'$.survey') AS result,factors
-                    FROM visits WHERE replaced=0 ORDER BY child,day"""):
-        clinical[v["child"]].append(v)
-    for f in sql("SELECT child,id,completed,due FROM followups WHERE due BETWEEN ? AND ?",start,g.today):
-        follow[f["child"]].append(f)
-    for p in patients:
-        rows = [r for r in unpack(clinical[p["id"]]) if r["day"] >= start]
-        if p["registered"] >= start:
-            counts["Registration month"][p["registered"][:7]] += 1
-        for month in set(r["day"][:7] for r in rows):
-            counts["Assessment month"][month] += 1
-        for month in {r["day"][:7] for r in rows if r["warnings"]}:
-            counts["Concern month"][month] += 1
-        if rows:
-            v = rows[-1]
-            ind = v["indicators"]
-            counts["Weight for stature"][
-                ind.get("WFL", ind.get("WFH", {})).get("label", "Unavailable")
-            ] += 1
-            counts["Age at latest visit"][
-                "Under 2" if v["months"] < 24 else "2–4 years"
-            ] += 1
-            counts["Food access"][
-                json.loads(v["factors"]).get("food") or "Unknown"
-            ] += 1
-        due = follow[p["id"]]
-        if due:
-            counts["Follow-up status"][
-                "Completed"
-                if max(due, key=lambda a: (a["due"], a["id"]))["completed"]
-                else "Open"
-            ] += 1
+    for month, n in sql("""SELECT substr(registered,1,7), count(*) FROM children
+                           WHERE registered>=? GROUP BY 1""",start):
+        counts["Registration month"][month] = n
+    # Stream one timeline at a time. Keep the predecessor for weight-loss checks
+    # even when the previous visit falls outside the reporting period.
+    timeline = sql("""SELECT child,day,kg,oedema,json_extract(result,'$.days') AS days,
+                     json_array_length(result,'$.warnings') AS flagged,
+                     json_extract(result,'$.months') AS months,
+                     coalesce(json_extract(result,'$.indicators.WFL.label'),
+                              json_extract(result,'$.indicators.WFH.label'),'Unavailable') AS stature,
+                     json_extract(factors,'$.food') AS food
+                     FROM visits WHERE replaced=0 ORDER BY child,day""")
+    for _, history_rows in groupby(timeline, key=lambda r:r["child"]):
+        previous = latest = None
+        assessed, flagged = set(), set()
+        for row in history_rows:
+            if row["day"] >= start:
+                latest = row
+                month = row["day"][:7]
+                assessed.add(month)
+                if row["flagged"] or weight_warning(previous,row):
+                    flagged.add(month)
+            previous = row
+        if latest:
+            counts["Assessment month"].update(assessed)
+            counts["Concern month"].update(flagged)
+            counts["Weight for stature"][latest["stature"]] += 1
+            counts["Age at latest visit"]["Under 2" if latest["months"] < 24 else "2–4 years"] += 1
+            counts["Food access"][latest["food"] or "Unknown"] += 1
+    due = sql("""SELECT child,completed FROM followups WHERE due BETWEEN ? AND ?
+                 ORDER BY child,due DESC,id DESC""",start,g.today)
+    for _, items in groupby(due, key=lambda r:r["child"]):
+        counts["Follow-up status"]["Completed" if next(items)["completed"] else "Open"] += 1
     safe = {
         k: sorted((key, n, round(100 * n / sum(c.values()))) for key, n in c.items())
         if c and min(c.values()) >= 5
@@ -503,12 +510,85 @@ def edit(pid=None):
     )
 
 
+# Only public WHO tables are cached across sessions.
+reference_curves = lru_cache(maxsize=96)(curves)
+_research_cache = OrderedDict()
+_research_lock = Lock()
+
+
+@app.post("/child/<int:pid>/research")
+def research(pid):
+    staff()
+    if production:
+        abort(403)
+    version = int(field("version"))
+    visit_id = int(field("visit", False) or 0)
+    outcome = field("outcome",False)
+    if outcome not in ("","Stunting","Underweight","Wasting"):
+        abort(400)
+
+    def context():
+        p = child(pid)
+        factors = json.loads(p["factors"])
+        if factors.get("ml_consent") is not True:
+            abort(403)
+        if version != p["version"]:
+            abort(409)
+        if visit_id:
+            latest = one("select id,day from visits where child=? and replaced=0 order by day desc limit 1",pid)
+            if not latest or latest["id"] != visit_id:
+                abort(409)
+            day = latest["day"]
+        else:
+            day = field("day")  # Unsaved assessment preview
+        months = age(p["dob"],day)[1]
+        return factors, p["sex"], months
+
+    inputs = context()
+    session.modified = True
+    # Session and record revisions isolate cached results. No names or notes in the key.
+    key = hashlib.sha256(json.dumps([session["csrf"],pid,version,visit_id,outcome,inputs],
+                                    sort_keys=True).encode()).digest()
+    with _research_lock:
+        now = time.monotonic()
+        while _research_cache and next(iter(_research_cache.values()))[0] <= now:
+            _research_cache.popitem(last=False)
+        hit = _research_cache.get(key)
+    if hit:
+        _, ml, wasting = hit
+    else:
+        # Model imports and inference must not hold SQLite's writer lock.
+        g.db.commit()
+        ml = None if outcome=="Wasting" else estimate(
+            *inputs, routine=True, explain_scores=bool(outcome), outcome=outcome)
+        wasting = wasting_card(*inputs, explain=bool(outcome)) if outcome in ("","Wasting") else None
+        sql("begin immediate")
+        if not one("select 1 from users where id=? and epoch=? and role in ('doctor','nurse')",
+                   session["id"], session["epoch"]):
+            abort(403)
+        if context() != inputs:
+            abort(409)
+        if (ml is None or ml["scores"]) and (wasting is None or "probability" in wasting):
+            with _research_lock:
+                _research_cache[key] = (time.monotonic()+120,ml,wasting)
+                _research_cache.move_to_end(key)
+                if len(_research_cache)>32:
+                    _research_cache.popitem(last=False)
+    audit("research factors" if outcome else "research estimates",pid,visit_id or None)
+    if outcome:
+        score = wasting if wasting else next(iter(ml["scores"]),None)
+        if not score or "probability" not in score:
+            abort(422)
+        return render_template("factors.html",score=score,is_wasting=bool(wasting))
+    return render_template("estimates.html",ml=ml,wasting=wasting)
+
+
 @app.get("/child/<int:pid>")
 def profile(pid):
     p = child(pid)
     rows = visits(pid)
     factors = json.loads(p["factors"])
-    trend = monitor(rows,p["sex"]) if g.staff else monitor(rows)
+    trend = monitor(rows,p["sex"]) if g.staff else monitor(rows,flags_only=True)
     chart = [
         {k: v[k] for k in ("day", "days", "size", "kg", "bmi", "indicators")}
         for v in rows
@@ -525,10 +605,11 @@ def profile(pid):
         ]
     span = max(45, projections[-1]["days"]) if projections else 45
     reference = (
-        curves(p["sex"], max(0, rows[0]["days"] - 45), min(1826, rows[-1]["days"] + span))
+        reference_curves(p["sex"], max(0, rows[0]["days"] - 45), min(1826, rows[-1]["days"] + span))
         if rows
         else {}
     )
+    followups = plans(pid)
     audit("view", pid)
     revisions = (
         list(
@@ -544,17 +625,16 @@ def profile(pid):
         "profile.html",
         p=p,
         rows=rows[::-1],
-        plans=plans(pid),
+        plans=followups,
         nurses=list(sql("SELECT id,login FROM users WHERE role='nurse'")) if g.staff else [],
-        education=education(factors,months_now(p),rows[-1] if rows else None,plans(pid)),
+        education=education(factors,months_now(p),rows[-1] if rows else None,followups),
         requests=list(sql("""SELECT cr.*,v.day FROM correction_requests cr JOIN visits v ON cr.visit=v.id
                           WHERE v.child=? ORDER BY cr.id DESC""",pid)) if g.staff else [],
         labels=labels,
         chart=chart,
         projections=projections,
         reference=reference,
-        ml=review(factors,p["sex"],rows[-1],trend) if g.staff and rows else None,
-        wasting=wasting_card(factors,p["sex"],rows[-1]["months"]) if g.staff and rows else None,
+
         trend=trend,
         options=OPTIONS,
         fields={**fields,**{k:v[0] for k,v in {**NUMBERS,**CHOICES}.items()},
@@ -608,7 +688,7 @@ def visit(pid):
             )
         if request.form.get("save") != "yes":
             prev = one(
-                "select * from visits where child=? and day<? and replaced=0 and id!=? order by day desc limit 1",
+                "select kg,oedema from visits where child=? and day<? and replaced=0 and id!=? order by day desc limit 1",
                 pid,
                 day,
                 oldid or 0,
@@ -627,8 +707,7 @@ def visit(pid):
                 v=result,
                 labels=labels,
                 form=request.form,
-                ml=review(json.loads(p["factors"]),p["sex"],result),
-                wasting=wasting_card(json.loads(p["factors"]),p["sex"],result["months"]),
+                factors=json.loads(p["factors"]),
             )
         if int(field("version")) != p["version"]:
             abort(409)
@@ -669,7 +748,7 @@ def visit(pid):
         if latest["id"]==vid:
             retire(g.db,pid,"monthly")
         recorded = next(x for x in records if x["id"]==vid)
-        concern = recorded["warnings"] or monitor(records,p["sex"]).get("flags")
+        concern = recorded["warnings"] or monitor(records,flags_only=True).get("flags")
         emit(g.db,pid,"concern" if concern else "changed",vid)
         audit("correct" if old else "assess", pid, vid)
         return redirect(f"/child/{pid}")

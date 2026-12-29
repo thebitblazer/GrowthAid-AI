@@ -75,7 +75,11 @@ with sync_playwright() as pw:
     download.value.save_as("sample.pdf")
     page.set_viewport_size({"width": 390, "height": 844})
     assert page.evaluate("document.documentElement.scrollWidth<=390")
+    assert page.locator(".scoregrid article").count()==0
+    page.locator("details.survey > summary").click()
+    page.locator("#wasting-card").wait_for()
     assert page.locator(".scoregrid article").count()==3
+    assert page.evaluate("document.documentElement.scrollWidth<=390")
     page.screenshot(path="phone.png")
     page.click('a[href="/community"]')
     page.select_option('[name=b]',"45")

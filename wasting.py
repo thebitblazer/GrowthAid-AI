@@ -98,7 +98,7 @@ def inputs(profile, sex, months):
     return row, display
 
 
-def card(profile, sex, months):
+def card(profile, sex, months, *, explain=True):
     from storage import production
     if production or profile.get("ml_consent") is not True:
         return None
@@ -113,11 +113,18 @@ def card(profile, sex, months):
         return dict(result, message="Needed in Edit profile · " + ", ".join(required))
     try:
         import pandas as pd
-        from phase4.explain import individual
-        from scipy.special import expit
 
         obj = load()
         frame = pd.DataFrame([row], columns=obj["cols"], dtype="float32")
+        if not explain:
+            from phase4.train import predict
+            probability = float(predict(obj,frame)[0])
+            if not 0 <= probability <= 1:
+                raise ValueError("Invalid probability")
+            return dict(result, probability=round(100*probability,2),
+                        missing=[LABELS[k] for k in obj["cols"] if k not in row])
+        from phase4.explain import individual
+        from scipy.special import expit
         explanation = individual(obj, frame)
         effects = explanation["effects_log_odds"]
         if not all(math.isfinite(x) for x in effects.values()):

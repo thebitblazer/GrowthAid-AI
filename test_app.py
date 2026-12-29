@@ -161,10 +161,15 @@ class Clinic(unittest.TestCase):
         loc = self.post("/new", **profile).location
         for n,w,h in [(60,10,77),(30,10.1,78),(0,10.1,79)]:
             data = dict(day=day(n),kg=w,cm=h,posture="L",oedema="no",version=1)
-            self.assertIn(b"Test ROC-AUC",self.post(loc+"/visit",**data).data)
+            preview = self.post(loc+"/visit",**data)
+            self.assertIn(b"/research",preview.data)
+            self.assertIn(b"Test ROC-AUC",self.post(loc+"/research",day=data["day"],version=1).data)
             self.assertEqual(self.post(loc+"/visit",save="yes",**data).status_code,302)
         page = self.c.get(loc).data
-        self.assertEqual(page.count(b"Test ROC-AUC"),3)
+        self.assertNotIn(b"Test ROC-AUC",page)
+        visit = page.split(b'name="visit" value="')[1].split(b'"')[0].decode()
+        panel = self.post(loc+"/research",visit=visit,version=1)
+        self.assertEqual(panel.data.count(b"Test ROC-AUC"),3)
         self.assertEqual(page.count(b"Saved at visit"),3)
         self.assertIn(b"30 days after",page)
         self.assertIn(b"Weight stalled",page)

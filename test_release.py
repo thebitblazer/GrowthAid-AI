@@ -190,6 +190,27 @@ class Release(unittest.TestCase):
         self.assertIn("vaccination",tips)
         self.assertIn("illness",tips)
 
+    def test_score_only_matches_explanations(self):
+        from survey_model import OPTIONS, MODEL
+        from support import estimate
+        from wasting import card, MODEL as phase4
+        if not MODEL.is_file() or not phase4.is_file():
+            self.skipTest("Local research models required")
+        profile = dict(ml_consent=True, maternal_years=26, members=4,
+                       **{k: v[0] for k,v in OPTIONS.items()})
+        profile.update(Mother_Age="25-29",Electricity=None,Wealth_Index=None)
+        full = estimate(profile,2,16,routine=True)
+        with patch("support.explain",side_effect=AssertionError):
+            quick = estimate(profile,2,16,routine=True,explain_scores=False)
+        self.assertEqual(len(quick["scores"]),2)
+        self.assertEqual(quick["message"],full["message"])
+        for score, original in zip(quick["scores"],full["scores"]):
+            self.assertEqual(score,dict(original,up=[],down=[]))
+        full = card(profile,2,16)
+        quick = card(profile,2,16,explain=False)
+        self.assertEqual(quick["probability"],full["probability"])
+        self.assertEqual(quick["missing"],full["missing"])
+
     def test_wasting_research_card(self):
         from wasting import card, inputs, load, MODEL
         from survey_model import OPTIONS
@@ -228,15 +249,47 @@ class Release(unittest.TestCase):
         loc = self.post("/new",**form).location
         data = dict(day=str(date.today()),kg=9,cm=75,posture="L",oedema="no",version=1)
         preview = self.post(loc+"/visit",**data).data
-        self.assertIn(b"Tree SHAP contributions",preview)
+        self.assertIn(b"/research",preview)
+        self.assertIn(b"Tree SHAP contributions", self.post(loc+"/research",version=1,day=data["day"]).data)
         self.assertEqual(self.post(loc+"/visit",save="yes",**data).status_code,302)
-        page = self.c.get(loc).data
+        with patch("app.estimate") as scoring, patch("app.wasting_card") as wasting:
+            page = self.c.get(loc).data
+            scoring.assert_not_called()
+            wasting.assert_not_called()
+        self.assertNotIn(b"wasting-card",page)
+        key = dict(version=1,visit=page.split(b'name="visit" value="')[1].split(b'"')[0].decode())
+        with patch("phase4.explain.individual",side_effect=AssertionError), patch("support.explain",side_effect=AssertionError):
+            page = self.post(loc+"/research",**key).data
         self.assertIn(b"Test ROC-AUC 0.6021",page)
         self.assertIn(b"Tree SHAP contributions",page)
+        self.assertIn(b"calibrated log odds",self.post(loc+"/research",outcome="Wasting",**key).data)
+        with patch("app.wasting_card",side_effect=AssertionError):
+            self.assertEqual(self.post(loc+"/research",**key).data,page)
+            self.assertIn(b"calibrated log odds",self.post(loc+"/research",outcome="Wasting",**key).data)
+        self.assertEqual(self.c.post(loc+"/research",data=key).status_code,400)
+        self.assertEqual(self.post(loc+"/research",**dict(key,visit=0,day="bad")).status_code,422)
+        self.assertEqual(self.post(loc+"/research",**dict(key,visit=999999)).status_code,409)
+        self.assertEqual(self.post(loc+"/research",outcome="unknown",**key).status_code,400)
+        with patch("app.production",True):
+            self.assertEqual(self.post(loc+"/research",**key).status_code,400)
+            with self.c.session_transaction() as session:
+                payload = dict(key,csrf=session["csrf"])
+            secure = self.c.post(loc+"/research",base_url="https://localhost",data=payload)
+            self.assertEqual(secure.status_code,403)
+        change = dict(form,version=1,members=7)
+        self.assertEqual(self.post(loc+"/edit",**change).status_code,302)
+        self.assertEqual(self.post(loc+"/research",**key).status_code,409)
+        key["version"]=2
+        with patch("app.wasting_card",wraps=card) as spy:
+            self.assertEqual(self.post(loc+"/research",**key).status_code,200)
+            self.assertEqual(spy.call_args.args[0]["members"],7)
         self.login("family")
+        self.assertEqual(self.post(loc+"/research",**key).status_code,403)
         self.assertNotIn(b"wasting-card",self.c.get(loc).data)
         self.assertEqual(self.post(loc+"/consent",choice="withdraw").status_code,302)
         self.login("doctor")
+        self.assertEqual(self.post(loc+"/research",**key).status_code,403)
+        self.assertNotIn(b"/research",self.c.get(loc).data)
         self.assertNotIn(b"wasting-card",self.c.get(loc).data)
 
     def test_horizons_and_wasting(self):

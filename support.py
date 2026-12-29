@@ -43,7 +43,11 @@ def explain(model, values):
             steps.append(key)
         paths.append(base)
         steps.append(None)
-    p = model.predict_proba(pd.DataFrame(paths))[:,1]
+    # Repeated permutation paths share endpoints and intermediate profiles.
+    unique = {}
+    indexes = [unique.setdefault(tuple(row.values()),len(unique)) for row in paths]
+    predictions = model.predict_proba(pd.DataFrame(list(unique),columns=list(base)))[:,1]
+    p = predictions[indexes]
     effects = dict.fromkeys(changed, 0.)
     for key, a, b in zip(steps,p,p[1:]):
         if key:
@@ -54,7 +58,7 @@ def explain(model, values):
     return float(p[-2]), float(p[0]), factors
 
 
-def estimate(profile, sex, months, *, routine=False):
+def estimate(profile, sex, months, *, routine=False, explain_scores=True, outcome=None):
     missing = [k for k in OPTIONS if profile.get(k) not in OPTIONS[k]]
     result = dict(version=VERSION, missing=[k.replace("_"," ") for k in missing], scores=[])
     if profile.get("ml_consent") is not True:
@@ -72,7 +76,7 @@ def estimate(profile, sex, months, *, routine=False):
     try:
         models, report = load()
         sensitivity = []
-        if missing:
+        if missing and not outcome:
             import pandas as pd
             variants = pd.DataFrame([
                 {**values,**dict(zip(missing,choice))}
@@ -80,10 +84,18 @@ def estimate(profile, sex, months, *, routine=False):
             ],columns=list(SCHEMA))
         scores = []
         for name,(model,(low,high)) in models.items():
-            if routine and name=="Wasting":
+            if (routine and name=="Wasting") or (outcome and name!=outcome):
                 continue
-            p, baseline, factors = explain(model, values)
-            if missing:
+            if explain_scores:
+                p, baseline, factors = explain(model, values)
+            else:
+                # Reports and visit snapshots need the calibrated score only.
+                import pandas as pd
+                base = dict(zip(SCHEMA,model.estimator.estimator[0].statistics_))
+                batch = pd.DataFrame([base,{**base,**values}])
+                baseline,p = map(float,model.predict_proba(batch)[:,1])
+                factors = []
+            if missing and not outcome:
                 alt = model.predict_proba(variants)[:,1]*100
                 sensitivity.append(f"{name} {alt.min():.1f}–{alt.max():.1f}%")
             auc = next(r["auc"] for r in report[name] if r["selected"])
@@ -108,7 +120,7 @@ def review(profile, sex, visit, trend=None):
     if production:
         result = dict(version=VERSION,missing=[],scores=[],message="Research estimates disabled in production.")
     else:
-        result = estimate(profile,sex,visit["months"],routine=True)
+        result = estimate(profile,sex,visit["months"],routine=True,explain_scores=False)
     guidance = []
     alerts = visit["warnings"]
     if any("Urgent" in warning or "Severe wasting" in warning for warning in alerts):
@@ -141,7 +153,7 @@ def review(profile, sex, visit, trend=None):
     return result
 
 
-def monitor(rows, sex=None):
+def monitor(rows, sex=None, *, flags_only=False):
     """Illustrative next-month scenarios from recent monthly rates."""
     recent = rows[-5:]
     pairs = list(zip(recent,recent[1:]))
@@ -158,7 +170,7 @@ def monitor(rows, sex=None):
     if gap<=0:
         return dict(flags=["Verify visit dates"],ranges=[])
     velocity = {}
-    if gap>=7 and (a["days"]<731)==(b["days"]<731):
+    if not flags_only and gap>=7 and (a["days"]<731)==(b["days"]<731):
         velocity = {k:30*(b[k]-a[k])/gap for k in ("kg","size")}
     if b["kg"]<a["kg"] and b["days"]>4 and gap<21:
         flags.append("Weight fell between close visits — check measurement and illness")
@@ -175,19 +187,22 @@ def monitor(rows, sex=None):
                 flags.append(f"Large change in {k} — remeasure")
             if k=="WAZ" and change<=-.5 and b["kg"]>a["kg"]:
                 flags.append("Possible poor weight gain relative to age")
+    three_usable = len(recent)>=3 and usable(recent[-3])
     for k in ("WAZ","HAZ"):
         now,then = b["indicators"][k],a["indicators"][k]
         delta = now["pct"]-then["pct"]
         if abs(delta)>=25:
             flags.append(f"{k} percentile changed by {delta:+.1f} points")
-        if len(recent)>=3 and all(usable(r) for r in recent[-3:]):
+        if three_usable:
             z = [r["indicators"][k]["z"] for r in recent[-3:]]
             if z[0]>z[1]>z[2] and z[0]-z[2]>=.5 and b["days"]-recent[-3]["days"]>=42:
                 flags.append(f"Possible growth faltering · repeated decline in {k}")
+    if flags_only:
+        return {"flags": flags}
     tracking = {}
     ranges = []
     unsafe = any("Severe" in w or "Urgent" in w for w in b["warnings"])
-    if (not unsafe and len(pairs)>=2 and all(usable(r) for r in recent)
+    if (not unsafe and three_usable and all(usable(r) for r in recent[:-3])
         and all(21<=y["days"]-x["days"]<=45 for x,y in pairs)
         and b["days"]+30<1826 and not (recent[0]["days"]<731<=b["days"]+30)):
         for k,unit in (("kg","kg"),("size","cm")):
@@ -204,7 +219,7 @@ def monitor(rows, sex=None):
             if (len(recent)<minimum or b["days"]+horizon>=1826
                     or b["days"]<731<=b["days"]+horizon):
                 break
-            horizons.append(dict(days=horizon,**{
+            horizons.append(dict(days=horizon,**(tracking if horizon==30 else {
                 k:round(track_curve(name,sex,b["days"],b[k],horizon),2)
-                for k,name in (("kg","wei"),("size","len"))}))
+                for k,name in (("kg","wei"),("size","len"))})))
     return dict(flags=flags,ranges=ranges,velocity=velocity,tracking=tracking,horizons=horizons)

@@ -60,3 +60,22 @@ $py = ".\.venv\Scripts\python.exe"
 & $py -m pip check
 & $py browser_release.py
 ~~~
+
+## UI and performance review after 59552a
+
+A local Flask test client signed in as a doctor against an isolated SQLite clinic with 126 fictional children and 378 visits. The eligible profile had three visits, all nine BDHS responses and sufficient wasting inputs. Measurements include rendering, session handling and audit writes. Each warm result is the median of 15 sequential requests following the first call, in milliseconds. These timings exclude network and browser work and are not a concurrency benchmark.
+
+| Request | Before | After |
+|---|---:|---:|
+| Consented profile, first request in fresh process | 4149.81 | 48.82 |
+| Consented profile, warm | 34.30 | 8.71 |
+| Profile without consent, warm | 10.21 | 11.11 |
+| Dashboard, warm | 19.77 | 17.52 |
+| Clinic analytics, warm | 13.93 | 10.83 |
+| Staff PDF, warm | 39.26 | 27.31 |
+
+The consented profile HTML fell from 17,465 to 12,429 bytes. A cProfile sample attributed 28 ms to the wasting card and 20 ms to BDHS review in a 53 ms profile handler. Profiling adds overhead. These calls now run on demand. First opening research took 2,502 ms including model imports. The median repeat took 8.35 ms. First requests for individual factor panels took 12–21 ms once models were warm. Saved assessments and PDFs still compute eligible BDHS probabilities, so they can also incur a cold model load.
+
+Authorized results have a 120-second reuse window with up to 32 entries in process memory. Cache lookups use a session-specific digest of the record, revision, visit, outcome and model inputs. Permissions and consent are checked on every request. Expired entries are discarded on access. No private HTML is cached by the browser worker. Restart after replacing approved model artifacts.
+
+Comparison with the prior commit matched BDHS results across ten combinations of complete or missing inputs and matched hospital aggregate groups across all three reporting periods. The suite now checks score-only parity, delayed explanation requests, stale records, production restrictions and withdrawal. No training or changes to WHO standards were required.
