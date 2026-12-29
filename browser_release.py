@@ -50,6 +50,16 @@ def walkthrough(browser,base,width,folder,password):
     page.check('[name="authorized"]')
     page.select_option('[name="diarrhoea"]',"Yes")
     fill("maternal_cm","155")
+    fill("maternal_years","26")
+    fill("members","4")
+    fill("birth_rank","1")
+    page.select_option('[name="Mother_Education"]',"Secondary")
+    page.select_option('[name="Residence"]',"Rural")
+    for key, value in {"Mother_Age":"25-29", "Birth_Order":"First", "Wealth_Index":"Middle",
+                       "Drinking_Water":"Improved", "Toilet_Facility":"Improved",
+                       "Electricity":"Yes", "Floor_Material":"Improved"}.items():
+        page.select_option(f'[name="{key}"]', value)
+    page.check('[name="ml_consent"]')
     fit()
     click("Save record")
     page.wait_for_url("**/child/*")
@@ -70,6 +80,15 @@ def walkthrough(browser,base,width,folder,password):
         assert page.locator(".projection-point").count()==expected
         assert page.locator(".history-end").count()==int(expected>0)
         assert page.locator("#projection-panel").is_visible()==bool(expected)
+    if (Path(__file__).resolve().parent/"private/phase4/wasting/XGBoost.joblib").is_file():
+        page.locator("details.survey > summary").click()
+        card = page.locator("#wasting-card")
+        if (Path(__file__).resolve().parent/"models/bdhs.joblib").is_file():
+            assert page.locator(".scoregrid article progress").count()==3
+        assert "Tree SHAP" in card.inner_text()
+        assert "Test ROC-AUC 0.6021" in card.inner_text()
+        assert 0 <= float(card.locator("progress").get_attribute("value")) <= 100
+        fit()
     page.locator("#projection-panel").get_by_text("+90 days",exact=True).wait_for()
     for key,unit in (("kg","kg"),("size","cm"),("bmi",None),("WAZ-z",None),("kg","kg")):
         page.select_option("#metric",key)

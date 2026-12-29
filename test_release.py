@@ -190,6 +190,55 @@ class Release(unittest.TestCase):
         self.assertIn("vaccination",tips)
         self.assertIn("illness",tips)
 
+    def test_wasting_research_card(self):
+        from wasting import card, inputs, load, MODEL
+        from survey_model import OPTIONS
+        profile = dict(ml_consent=True, maternal_years=26, members=4,
+                       **{k: v[0] for k,v in OPTIONS.items()})
+        profile["Mother_Age"] = "25-29"
+        row,_ = inputs(profile,1,14)
+        self.assertEqual((row["order"],row["interval"],row["age_band"]),(1,0,2))
+        self.assertFalse({"water","toilet","birth_g","height_cm","bmi"} & row.keys())
+        self.assertIsNone(card(dict(profile,ml_consent=False),1,14))
+        with patch.object(storage,"production",True):
+            self.assertIsNone(card(profile,1,14))
+        for invalid in (dict(members=None),dict(maternal_years=None),dict(maternal_years=36),
+                        dict(Birth_Order="Second/third"),dict(birth_grams=9998),dict(prior_months=18)):
+            self.assertNotIn("probability",card(dict(profile,**invalid),1,14))
+        self.assertNotIn("probability",card(profile,1,60))
+        with patch("wasting.load",side_effect=ValueError("Rejected")):
+            with self.assertLogs(level="WARNING"):
+                self.assertNotIn("probability",card(profile,1,14))
+        if not MODEL.is_file():
+            self.skipTest("Private Phase 4 bundle unavailable")
+        import pandas as pd
+        from phase4.train import predict
+        obj = load()
+        frame = pd.DataFrame([row],columns=obj["cols"],dtype="float32")
+        result = card(profile,1,14)
+        self.assertEqual(result["probability"],round(float(predict(obj,frame)[0])*100,2))
+        self.assertEqual(result["auc"],.6021)
+        self.assertTrue(result["up"] and result["down"])
+        self.assertIn("Birth weight (g)",result["missing"])
+        self.assertEqual(result,card(dict(profile,kg=13,cm=91,whz=-3,bmi=19),1,14))
+
+        self.login("doctor")
+        form = dict(profile,name="Research Example",dob=str(date.today()-timedelta(days=430)),
+                    sex=1,ml_consent="yes",guardian=4,authorized="yes")
+        loc = self.post("/new",**form).location
+        data = dict(day=str(date.today()),kg=9,cm=75,posture="L",oedema="no",version=1)
+        preview = self.post(loc+"/visit",**data).data
+        self.assertIn(b"Tree SHAP contributions",preview)
+        self.assertEqual(self.post(loc+"/visit",save="yes",**data).status_code,302)
+        page = self.c.get(loc).data
+        self.assertIn(b"Test ROC-AUC 0.6021",page)
+        self.assertIn(b"Tree SHAP contributions",page)
+        self.login("family")
+        self.assertNotIn(b"wasting-card",self.c.get(loc).data)
+        self.assertEqual(self.post(loc+"/consent",choice="withdraw").status_code,302)
+        self.login("doctor")
+        self.assertNotIn(b"wasting-card",self.c.get(loc).data)
+
     def test_horizons_and_wasting(self):
         today = date.today()
         rows = []

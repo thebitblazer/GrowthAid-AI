@@ -33,7 +33,7 @@ The core workflow runs without external services or restricted survey data. The 
 
 WHO measurements drive screening. Three to five suitable monthly visits enable illustrative growth scenarios for 30, 60 and 90 days. These scenarios do not predict future malnutrition.
 
-Optional **BDHS22-v1** research estimates describe current status. Household-held-out ROC-AUC was 0.625 for stunting and 0.630 for underweight on 837 children. Wasting scored 0.502 and its probability is withheld. All research scoring is disabled in production. The Indian research candidates remain offline.
+Optional **BDHS22-v1** research estimates describe current status. Household-held-out ROC-AUC was 0.625 for stunting and 0.630 for underweight on 837 children. The BDHS wasting probability remains withheld (ROC-AUC 0.502). With consent, staff can view the separate Phase 4 XGBoost wasting estimate and Tree SHAP contributions in local and demo mode. Its test ROC-AUC was 0.6021 on 35,626 children from an unverified Indian extract. The populations differ. All research scoring is disabled in production.
 
 ## Guide
 

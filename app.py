@@ -23,6 +23,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from growth import age, assess, curves
 from report import report
 from support import review, monitor
+from wasting import card as wasting_card
 from survey_model import OPTIONS
 from districts import districts, METRICS
 from storage import connect, folder, initialize, production, mode
@@ -553,6 +554,7 @@ def profile(pid):
         projections=projections,
         reference=reference,
         ml=review(factors,p["sex"],rows[-1],trend) if g.staff and rows else None,
+        wasting=wasting_card(factors,p["sex"],rows[-1]["months"]) if g.staff and rows else None,
         trend=trend,
         options=OPTIONS,
         fields={**fields,**{k:v[0] for k,v in {**NUMBERS,**CHOICES}.items()},
@@ -626,6 +628,7 @@ def visit(pid):
                 labels=labels,
                 form=request.form,
                 ml=review(json.loads(p["factors"]),p["sex"],result),
+                wasting=wasting_card(json.loads(p["factors"]),p["sex"],result["months"]),
             )
         if int(field("version")) != p["version"]:
             abort(409)

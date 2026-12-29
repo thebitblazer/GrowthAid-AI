@@ -24,6 +24,16 @@ $env:GROWTH_MODEL_SHA256 = (Get-FileHash models/bdhs.joblib -Algorithm SHA256).H
 
 The Ghana notebook inspired the methodology. It is never needed at runtime. Public growth backtests download separate extracts into `private/validation/` and check [pinned source hashes](../models/validation_sources.json). Upstream revisions may require a reviewed snapshot. No downloaded research script needs to be run.
 
+### Phase 4 wasting card
+
+In local or demo mode the staff profile and assessment preview can show a separate current-status wasting estimate. This requires the original trusted private/phase4/wasting/XGBoost.joblib matching the SHA-256 in wasting.py. No survey CSV, external service or runtime training is needed. Never substitute an untrusted joblib. See [the Phase 4 evaluation](../PHASE4_MODEL_REPORT.md) for the separate PSU-grouped test results and [feature definitions](../phase4/FEATURE_SCHEMA.md) for units. Source and permissions remain unverified.
+
+After obtaining research consent, open Edit profile. Record exact birth rank (First also suffices), current maternal age in years, household count, education and residence. Age and sex come from the assessment and child profile. Keep age and order consistent with any recorded bands. Missing essential values or conflicts withhold the probability. The other two cards independently require seven BDHS responses.
+
+Birth weight in grams, reported birth size, preceding interval, maternal height and BMI, and verified source and facility codes can refine the model input. Leave unknown values blank. The adapter never converts improved/unimproved status to raw codes or grouped ages to midpoints. It passes gaps as NaN to the frozen transformer. First births use the original structural zero interval. No child anthropometry enters this pipeline.
+
+The saved encoder, classifier and calibrator are reused. Exact Tree SHAP contributions are grouped by input and scaled into calibrated log odds. The full sum plus baseline is checked against the prediction before showing up to three contributions per direction. These associations include missingness effects. Discrimination is limited, provenance unverified and clinical use unsupported. No alert, saved visit probability or PDF uses the Phase 4 result.
+
 ## Tests
 
 For a fresh checkout without research assets run the following core checks from PowerShell.
@@ -49,7 +59,7 @@ Held-out results on 837 Bangladeshi survey children, split by household. The mod
 
 ## Phase 3 backend validation
 
-Restart an already running server to load the Python changes. Only stunting and underweight can be displayed for research in local and demo mode. On the original 837-child holdout from 4,087 BDHS records, stunting, wasting and underweight AUCs were .625, .502 and .630. Cross-validation-selected alternatives scored .618, .510 and .628. No reliable gain was established. The backend reports sensitivity to missing answers and adds clinician prompts from measurements and history.
+Restart an already running server to load the Python changes. Only BDHS stunting and underweight can be displayed for research in local and demo mode. On the original 837-child holdout from 4,087 BDHS records, stunting, wasting and underweight AUCs were .625, .502 and .630. Cross-validation-selected alternatives scored .618, .510 and .628. No reliable gain was established. The backend reports sensitivity to missing answers and adds clinician prompts from measurements and history.
 
 All five WHO tables matched fresh upstream data, including 93,562 numerical reference checks. The 30-day constant-Z scenario supplements recent growth rates. Monthly length MAE fell from 1.337 to .943 cm in 134 Dutch children. Quarterly weight MAE fell from .665 to .423 kg in 136 Berkeley children. Quarterly results cannot validate monthly weight predictions. The experimental regression and interval estimates stay offline.
 

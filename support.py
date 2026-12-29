@@ -109,8 +109,6 @@ def review(profile, sex, visit, trend=None):
         result = dict(version=VERSION,missing=[],scores=[],message="Research estimates disabled in production.")
     else:
         result = estimate(profile,sex,visit["months"],routine=True)
-    if result["scores"]:
-        result["wasting_auc"] = round(next(r["auc"] for r in load()[1]["Wasting"] if r["selected"]),3)
     guidance = []
     alerts = visit["warnings"]
     if any("Urgent" in warning or "Severe wasting" in warning for warning in alerts):

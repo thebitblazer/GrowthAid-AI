@@ -10,7 +10,7 @@
 | Screening and guidance | Deterministic WHO indicators, change alerts, structured feeding, maternal, illness and environmental history, age-specific education and PDFs |
 | Families | Verified linking, mobile read-only history and summaries, revocation, preferences, shared instructions and reminders |
 | Public health | Hospital summaries and follow-up completion, district and state comparisons, separate national survey results |
-| Research | Optional explainable current-status estimates and illustrative WHO trajectories. No new training or live Phase 4 model |
+| Research | Optional explainable current-status estimates and illustrative WHO trajectories. Phase 4 XGBoost wasting card for consented local research only |
 | Delivery | Local Waitress, PWA assets, health endpoint, migration and recovery instructions. Live TLS, hardware devices and public push delivery remain unverified |
 
 ## Evidence applied
@@ -25,9 +25,9 @@
 |---|---|---:|---:|---|
 | Stunting | XGBoost | .625 | .169 | Optional research |
 | Underweight | XGBoost | .630 | .168 | Optional research |
-| Wasting | Logistic | .502 | .114 | Probability withheld |
+| Wasting (BDHS) | Logistic | .502 | .114 | Probability withheld |
 
-The 837-child holdout showed limited discrimination. The [Phase 4 study](../PHASE4_MODEL_REPORT.md) preserves 27 pipelines from an unverified 232,920-row Indian extract. Survey year, permission, source and mapping remain unresolved. Internal results across different populations cannot establish superiority. No reliable external advantage justifies switching. The clinic does not load those candidates. Model scores never generate clinical alerts. The local BDHS bundle loads lazily after a digest and schema check. Production disables scoring.
+The 837-child holdout showed limited discrimination. The [Phase 4 study](../PHASE4_MODEL_REPORT.md) preserves 27 pipelines from an unverified 232,920-row Indian extract. Survey year, permission, source and mapping remain unresolved. Internal results across different populations cannot establish superiority. No reliable external advantage justifies switching. The local staff research panel now loads only the frozen wasting XGBoost pipeline. Its internal test ROC-AUC was 0.6021 (95% cluster bootstrap interval 0.5950 to 0.6102). This result is separate from the BDHS table. The clinical report, historical scores and alert engine exclude the Phase 4 estimate. Model scores never generate clinical alerts. The local BDHS bundle loads lazily after a digest and schema check. Production disables scoring.
 
 **Growth.** Velocity, percentile shifts, weight loss, stalling and repeated declines are review prompts. A repeated drop requires three descending WAZ or HAZ observations over at least 42 days and at least 0.5 SD total decline. These heuristics have no validated triage sensitivity. Constant-Z scenarios require at least 3/4/5 measurements respectively for 30/60/90 days with recent intervals 21–45 days. Unsafe observations, age limits and posture transitions suppress scenarios. The 30-day recent-rate range is descriptive.
 

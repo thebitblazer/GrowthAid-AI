@@ -1,19 +1,37 @@
 <details class="survey"><summary>Optional research estimates · staff only</summary>
-<div class="eyebrow">Research only · {{ml.version}}</div>
+<div class="eyebrow">Research only</div>
 <h2>Current status estimates</h2>
-{% if ml.message %}<p>{{ml.message}}</p>{% endif %}
-{% if ml.missing %}<p>Missing · {{ml.missing|join(', ')}}. {% if ml.scores %}Most frequent training values substituted. Interpret cautiously.{% endif %}</p>{% endif %}
-{% if ml.scores %}
+{% if ml.message %}<p>{{ml.message}}{% if wasting and not ml.scores %} The BDHS requirements apply to stunting and underweight only.{% endif %}</p>{% endif %}
+{% if ml.missing %}<p>{{ml.version}} missing · {{ml.missing|join(', ')}}. {% if ml.scores %}Most frequent training values substituted. Interpret cautiously.{% endif %}</p>{% endif %}
+{% if ml.scores or wasting %}
 <p>Current profile at visit age. Review WHO findings first. These scores cannot rule out malnutrition or determine care.</p>
 <div class="scoregrid">{% for s in ml.scores %}<article>
-<h3>{{s.name}}</h3><strong>{{s.probability}}%</strong> <span class="badge">{{s.band}} relative</span>
+<h3>{{s.name}}</h3><small>{{ml.version}}</small><strong>{{s.probability}}%</strong> <span class="badge">{{s.band}} relative</span>
 <progress aria-label="{{s.name}}" max="100" value="{{s.probability}}"></progress>
 <small>Test ROC-AUC {{s.auc}}{% if s.auc<0.55 %} · near chance{% endif %}</small>
 {% for heading,items in [('Raises estimate',s.up),('Lowers estimate',s.down)] %}
 <h4>{{heading}}</h4>{% for field,value,reference,delta in items %}<p>{{field}} · {{value}} <b>{{'%+.2f'|format(delta)}} pp</b><small>Compared with {{reference}}</small></p>{% else %}<small>No material contribution</small>{% endfor %}{% endfor %}
 <small>Reference {{s.baseline}}% · moderate from {{s.low}}% · high from {{s.high}}%</small>
 </article>{% endfor %}
-<article><h3>Wasting</h3><b>Probability withheld</b><p>Use measured WHO screening. Discrimination was near chance.</p><small>Test ROC-AUC {{ml.wasting_auc}}</small></article></div>
+{% if wasting %}<article id="wasting-card">
+<h3>Wasting</h3><small>{{wasting.version}}</small>
+{% if wasting.probability is defined %}
+<strong>{{wasting.probability}}%</strong> <span class="badge">Research only</span>
+<progress aria-label="Wasting" max="100" value="{{wasting.probability}}"></progress>
+{% else %}<p>{{wasting.message}}</p>{% endif %}
+<small>Test ROC-AUC {{wasting.auc}} · limited discrimination</small>
+<p>Unverified Indian survey extract. No clinical validation. Use measured WHO screening for care.</p>
+{% if wasting.probability is defined %}
+<h4>Tree SHAP contributions</h4>
+<small>Signed changes in calibrated log odds from a {{wasting.baseline}}% reference. Associations only.</small>
+{% for heading,items in [('Raises estimate',wasting.up),('Lowers estimate',wasting.down)] %}
+<h4>{{heading}}</h4>
+{% for field,value,delta in items %}<p>{{field}} · {{value}} <b>{{'%+.3f'|format(delta)}}</b></p>
+{% else %}<small>No material contribution</small>{% endfor %}{% endfor %}
+{% if wasting.missing %}<p>Missing · {{wasting.missing|join(', ')}}</p>
+<small>The saved pipeline uses training medians and missing indicators for numeric gaps and missing categories for coded gaps. Missing answers can influence the estimate. These substitutions are never recorded as observations.</small>{% endif %}
+{% endif %}
+</article>{% endif %}</div>
 <h3>Follow-up</h3><p>Check flagged measurements, discuss feeding and recent illness, and agree a review date with the clinician. Urgent WHO alerts take priority.</p>
-<details><summary>Evidence and limitations</summary><p>Bangladesh 2022 cross-sectional survey. Weak discrimination and no local clinical validation. Bands use the 33rd and 67th percentiles of calibration scores for comparison only. Up to three associations per direction are shown in percentage points (pp) relative to common training responses. They do not establish causes or protective effects.</p></details>
+<details><summary>Evidence and limitations</summary><p>Stunting and underweight use the Bangladesh 2022 cross-sectional survey. Weak discrimination and no local clinical validation. Their bands use the 33rd and 67th percentiles of calibration scores for comparison only. Up to three associations per direction are shown in percentage points (pp) relative to common training responses. They do not establish causes or protective effects.</p><p>Phase 4 wasting uses a separate calibrated XGBoost model. Its test set contained 35,626 children. SHAP shows up to three associations per direction in log odds. Test results from different populations cannot establish superiority. These estimates describe current status only.</p></details>
 {% endif %}</details>

@@ -1,7 +1,10 @@
 """Structured history and caregiver education, separate from model features."""
 from math import isfinite
+from wasting import SIZES, WATER, TOILET
 
 NUMBERS = {
+    "birth_rank": ("Exact birth order", 1, 30, 1),
+    "maternal_years": ("Mother's current age (years)", 15, 49, 1),
     "birth_grams": ("Birth weight (g)", 200, 10000, 1),
     "prior_months": ("Previous birth interval (months)", 1, 480, 1),
     "maternal_cm": ("Mother’s current height (cm)", 80, 250, .1),
@@ -12,6 +15,9 @@ NUMBERS = {
 YES_NO = ("Yes","No")
 SPECIAL = ("Unavailable","Not applicable")
 CHOICES = {
+    "birth_size": ("Reported size at birth", SIZES),
+    "source_code": ("Water source code (verified survey code only)", tuple(WATER)),
+    "facility_code": ("Toilet facility code (verified survey code only)", tuple(TOILET)),
     "preterm": ("Born prematurely",YES_NO),
     "breastfeeding": ("Currently breastfeeding",YES_NO),
     "complementary": ("Complementary foods started",YES_NO),
